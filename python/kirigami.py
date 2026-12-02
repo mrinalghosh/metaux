@@ -185,7 +185,9 @@ def spiral(radius=40.0, pitch=4.0, r_start=2.0, step_deg=3.0):
             break
         pts.append((radius + r * math.cos(th), radius + r * math.sin(th)))
         th += math.radians(step_deg)
-    return [("line", pts), ("arc", (radius, radius, radius, 0, 2 * math.pi))]
+    outline = ("arc", (radius, radius, radius, 0, 2 * math.pi))
+    # inner radius past the last turn: no spiral fits, just the disc
+    return [("line", pts), outline] if len(pts) > 1 else [outline]
 
 
 def bridged_rings(radius=40.0, ring_gap=4.0, bridge=3.0, n_bridges=2, r_start=4.0):

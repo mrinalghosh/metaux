@@ -93,3 +93,9 @@ test("1 mm cells build at the smallest slider settings", () => {
     assert.ok(K.PATTERNS[name].build(p).shapes.length > 20, `${name} at 1 mm`);
   }
 });
+
+test("spiral with no room for a turn returns just the disc, no empty path", () => {
+  const shapes = K.spiral({ radius: 3, pitch: 4, rStart: 2 });
+  assert.deepEqual(shapes.map((s) => s.kind), ["arc"]);
+  for (const s of K.spiral({ radius: 40, pitch: 4 })) if (s.pts) assert.ok(s.pts.length > 1);
+});

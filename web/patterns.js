@@ -117,10 +117,9 @@
       if (r > rEnd) break;
       pts.push([radius + r * Math.cos(th), radius + r * Math.sin(th)]);
     }
-    return [
-      { kind: "line", pts },
-      { kind: "arc", cx: radius, cy: radius, r: radius, a0: 0, a1: 2 * Math.PI },
-    ];
+    const outline = { kind: "arc", cx: radius, cy: radius, r: radius, a0: 0, a1: 2 * Math.PI };
+    // inner radius past the last turn: no spiral fits, just the disc
+    return pts.length > 1 ? [{ kind: "line", pts }, outline] : [outline];
   }
 
   function bridgedRings({ radius = 40, ringGap = 4, bridge = 3, bridges = 2, rStart = 4 } = {}) {
