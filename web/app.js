@@ -147,7 +147,8 @@
     $("preview").innerHTML = svg;
 
     const L = K.cutLength(shapes);
-    const speed = parseFloat($("speed").value) || 20;
+    const raw = parseFloat($("speed").value);
+    const speed = Number.isFinite(raw) && raw > 0 ? raw : 20; // ignore blank / zero / negative
     const secs = L / speed;
     $("stat-size").textContent = `${fmt(w)} × ${fmt(h)} mm`;
     $("stat-cut").textContent = L > 1000 ? `${(L / 1000).toFixed(2)} m` : `${Math.round(L)} mm`;
