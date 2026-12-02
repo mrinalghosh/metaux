@@ -70,3 +70,8 @@ test("preview SVG draws all cuts as a single path", () => {
   const full = arcs.filter((s) => s.a1 - s.a0 >= 2 * Math.PI - 1e-6).length;
   assert.equal((K.pathData(shapes).match(/A/g) || []).length, arcs.length + full);
 });
+
+test("re-entrant walls thicker than the cell are clamped so holes remain", () => {
+  const shapes = K.reentrant({ width: 20, height: 20, cell: 1, wall: 2 });
+  assert.ok(shapes.filter((s) => s.kind === "poly").length > 1, "no holes generated");
+});

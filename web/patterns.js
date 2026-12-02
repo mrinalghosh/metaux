@@ -142,6 +142,7 @@
 
   function reentrant({ width = 80, height = 80, cell = 10, depth = 0.25, wall = 2 } = {}) {
     const shapes = [rect(0, 0, width, height)];
+    wall = Math.min(wall, cell * 0.6); // a wall thicker than the cell would leave no holes
     const cw = cell, ch = cell * 0.8, hw = cw - wall, hh = ch - wall, pinch = hw * depth;
     if (hw <= 0 || hh <= 0) return shapes;
     const nx = Math.floor((width - wall) / cw), ny = Math.floor((height - wall) / ch);

@@ -213,6 +213,7 @@ def reentrant(width, height, cell=10.0, depth=0.25, wall=2.0):
     """Grid of bow-tie (re-entrant) holes: an auxetic perforation.
     depth = how far the sides pinch in, as a fraction of hole width."""
     shapes = [_rect(0, 0, width, height)]
+    wall = min(wall, cell * 0.6)  # a wall thicker than the cell would leave no holes
     cw, ch = cell, cell * 0.8
     hw, hh = cw - wall, ch - wall
     pinch = hw * depth
