@@ -16,9 +16,10 @@
     if (!p || !K.PATTERNS[p]) return;
     state.pattern = p;
     state.params = K.defaults(p);
-    for (const k of Object.keys(state.params)) {
+    // links are user-editable: clamp to slider limits (cell=0 would never finish)
+    for (const [k, d] of Object.entries(K.PATTERNS[p].params)) {
       const v = parseFloat(h.get(k));
-      if (Number.isFinite(v)) state.params[k] = v;
+      if (Number.isFinite(v)) state.params[k] = Math.min(d.max, Math.max(d.min, v));
     }
     if (h.has("label")) { state.labelText = h.get("label"); state.labelEdited = true; }
     if (h.get("lbl") === "0") state.labelOn = false;
