@@ -59,3 +59,14 @@ test("hinges longer than half an edge are clamped, never inverted", () => {
       assert.ok(close(l, 0.55) || close(l, 1), `unexpected cut length ${l}`);
   }
 });
+
+test("preview SVG draws all cuts as a single path", () => {
+  const { shapes, w, h } = K.PATTERNS.rings.build(K.defaults("rings"));
+  const svg = K.toSVG(shapes, w, h, { preview: true });
+  assert.equal((svg.match(/<path /g) || []).length, 1);
+  assert.equal((svg.match(/<(polyline|polygon|circle) /g) || []).length, 0);
+  // full circles become two half-arcs; every arc segment has an A command
+  const arcs = shapes.filter((s) => s.kind === "arc");
+  const full = arcs.filter((s) => s.a1 - s.a0 >= 2 * Math.PI - 1e-6).length;
+  assert.equal((K.pathData(shapes).match(/A/g) || []).length, arcs.length + full);
+});

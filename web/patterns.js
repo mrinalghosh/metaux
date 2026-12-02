@@ -272,6 +272,28 @@
     return `<path d="M${f(x0)},${f(y0)} A${f(s.r)},${f(s.r)} 0 ${large} 1 ${f(x1)},${f(y1)}"/>`;
   }
 
+  /** All cut geometry as a single SVG path `d` string. */
+  function pathData(shapes) {
+    const out = [];
+    const pt = (p) => f(p[0]) + " " + f(p[1]);
+    for (const s of shapes) {
+      if ((s.kind === "line" || s.kind === "poly") && s.pts.length > 1) {
+        out.push("M" + pt(s.pts[0]));
+        for (let i = 1; i < s.pts.length; i++) out.push("L" + pt(s.pts[i]));
+        if (s.kind === "poly") out.push("Z");
+      } else if (s.kind === "arc") {
+        const full = s.a1 - s.a0 >= 2 * Math.PI - 1e-6;
+        const a1 = full ? s.a0 + Math.PI : s.a1;
+        const x0 = s.cx + s.r * Math.cos(s.a0), y0 = s.cy + s.r * Math.sin(s.a0);
+        const x1 = s.cx + s.r * Math.cos(a1), y1 = s.cy + s.r * Math.sin(a1);
+        const r = f(s.r), large = !full && s.a1 - s.a0 > Math.PI ? 1 : 0;
+        out.push(`M${f(x0)} ${f(y0)}A${r} ${r} 0 ${large} 1 ${f(x1)} ${f(y1)}`);
+        if (full) out.push(`A${r} ${r} 0 0 1 ${f(x0)} ${f(y0)}`);
+      }
+    }
+    return out.join("");
+  }
+
   /**
    * toSVG(shapes, w, h, {preview})
    *  export  : red 0.01 mm hairlines (cut), blue text (engrave), mm units
@@ -291,8 +313,9 @@
     const stroke = preview
       ? `stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"`
       : `stroke="#FF0000" stroke-width="0.01"`;
+    // preview: one <path> for all cuts, so 500k-segment patterns stay responsive
     const cutG = preview
-      ? cut.map((c) => c.replace(/\/>$/, ` vector-effect="non-scaling-stroke"/>`)).join("\n")
+      ? `<path d="${pathData(shapes)}" vector-effect="non-scaling-stroke"/>`
       : cut.join("\n");
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="${vb}" preserveAspectRatio="xMidYMid meet">`,
@@ -305,6 +328,6 @@
   return {
     PATTERNS, defaults, gradeX,
     rotatingSquares, rotatingTriangles, livingHinge, spiral, bridgedRings, reentrant,
-    cutLength, toSVG, bounds,
+    cutLength, toSVG, bounds, pathData,
   };
 });
