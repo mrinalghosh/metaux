@@ -66,16 +66,19 @@
         `<input type="range" id="${id}" min="${d.min}" max="${d.max}" step="${d.step}">`;
       const range = wrap.querySelector('input[type="range"]');
       const num = wrap.querySelector('input[type="number"]');
-      const set = (v, from) => {
+      const set = (v, from, live = false) => {
         v = Math.min(d.max, Math.max(d.min, v));
         state.params[k] = v;
         if (from !== range) range.value = v;
         if (from !== num) num.value = v.toFixed(decimals(d.step));
+        // heavy patterns: while dragging, only update the number; render on release
+        if (live && lastCost > HEAVY_MS) { $("dims").textContent = "release to render…"; return; }
         update();
       };
       range.value = state.params[k];
       num.value = Number(state.params[k]).toFixed(decimals(d.step));
-      range.addEventListener("input", () => set(parseFloat(range.value), range));
+      range.addEventListener("input", () => set(parseFloat(range.value), range, true));
+      range.addEventListener("change", () => set(parseFloat(range.value), range));
       num.addEventListener("change", () => {
         const v = parseFloat(num.value);
         if (Number.isFinite(v)) set(v, num); else num.value = state.params[k];
@@ -117,6 +120,8 @@
     return { shapes: moved, w, h: h + LABEL_H, oy: LABEL_H };
   }
 
+  const HEAVY_MS = 120; // a render slower than this stops live slider updates
+  let lastCost = 0;
   let current = null;
   let raf = 0;
   function update() {
@@ -128,6 +133,7 @@
   }
 
   function draw() {
+    const t0 = performance.now();
     current = build();
     const { shapes, w, h, oy } = current;
     const pad = Math.max(w, h) * 0.01;
@@ -145,7 +151,8 @@
     $("stat-size").textContent = `${fmt(w)} × ${fmt(h)} mm`;
     $("stat-cut").textContent = L > 1000 ? `${(L / 1000).toFixed(2)} m` : `${Math.round(L)} mm`;
     $("stat-time").textContent = secs < 90 ? `${Math.round(secs)} s` : `${Math.floor(secs / 60)} min ${Math.round(secs % 60)} s`;
-    $("dims").textContent = `${fmt(w)} × ${fmt(h)} mm · ${shapes.length} paths`;
+    $("dims").textContent = `${fmt(w)} × ${fmt(h)} mm · ${shapes.length.toLocaleString()} paths`;
+    lastCost = performance.now() - t0;
   }
   const fmt = (n) => +n.toFixed(1);
 
