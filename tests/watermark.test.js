@@ -171,10 +171,15 @@ test("kirigami.py --watermark engraves the design ID or the given text", { skip:
   assert.equal(cli("spiral", "--watermark", "batch 7", "-o", path.join(dir, "b.svg")).status, 0);
   assert.equal(engraved("b.svg").n, K.watermark("batch 7").shapes.length);
 
+  // blank TEXT falls back to the ID, as no TEXT does, rather than silently engraving nothing
+  assert.equal(cli("squares", "--cell", "8", "--watermark", "  ", "-o", path.join(dir, "blank.svg")).status, 0);
+  assert.equal(engraved("blank.svg").n, a.n);
+
   assert.equal(cli("testsheet", "--hinges", "0.8", "--watermark", "-o", path.join(dir, "t.svg")).status, 0);
   const ids = ["SQ", "TR", "LH", "RG", "SP", "RE"].map((p) => `${p}-0.8`);
   assert.equal(engraved("t.svg").n, ids.reduce((n, id) => n + K.watermark(id).shapes.length, 0));
   assert.equal(cli("testsheet", "--watermark", "x", "-o", path.join(dir, "x.svg")).status, 2);
+  assert.equal(cli("testsheet", "--watermark", " ", "-o", path.join(dir, "y.svg")).status, 0);
 });
 
 test("kirigami.py finds the font through a symlink and says so when it can't", { skip: !hasPython && "python3 not found" }, (t) => {

@@ -473,8 +473,10 @@ def main():
     ap.add_argument("--watermark", nargs="?", const="", metavar="TEXT",
                     help="engrave an ID above the design as vector outlines in a "
                          "rectangle: TEXT, or the design's ID (e.g. SQ c8 h0.8) if "
-                         "omitted. testsheet: each tile gets its own ID")
+                         "omitted or blank. testsheet: each tile gets its own ID")
     a = ap.parse_args()
+    if a.watermark is not None:
+        a.watermark = a.watermark.strip()  # blank TEXT, like no TEXT, means the design's ID
     if a.pattern == "testsheet" and a.watermark:
         ap.error("testsheet watermarks each tile with its own ID; use --watermark without TEXT")
     if a.watermark is not None:
