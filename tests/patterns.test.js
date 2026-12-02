@@ -38,6 +38,17 @@ test("graded hinge varies across the sheet", () => {
   assert.ok(Math.max(...ls) - Math.min(...ls) > 1, "expected a range of cut lengths");
 });
 
+test("designId names each design by its settings", () => {
+  const id = (name, over = {}) => K.designId(name, { ...K.defaults(name), ...over });
+  assert.equal(id("squares"), "SQ c8 h0.8");
+  assert.equal(id("triangles", { cell: 12, hinge: 0.5, hingeEnd: 2 }), "TR c12 h0.5-2");
+  assert.equal(id("hinge", { bridgeEnd: 4.5 }), "LH s20 b3-4.5 p2");
+  assert.equal(id("spiral"), "SP p4");
+  assert.equal(id("rings"), "RG g4 b3x2");
+  assert.equal(id("reentrant", { cell: 7.456 }), "RE c7.46 d0.25 w2");
+  for (const name of Object.keys(K.PATTERNS)) assert.match(id(name), /^[A-Z]{2} \S/, `${name} has no ID`);
+});
+
 test("cutLength of a plain rectangle is its perimeter", () => {
   const rect = { kind: "poly", pts: [[0, 0], [10, 0], [10, 5], [0, 5]] };
   assert.ok(close(K.cutLength([rect]), 30));

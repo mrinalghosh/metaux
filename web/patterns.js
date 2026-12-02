@@ -6,6 +6,7 @@
  *   { kind: "poly", pts: [[x, y], ...] }          closed polygon
  *   { kind: "arc",  cx, cy, r, a0, a1 }           arc, radians, a0 < a1
  *   { kind: "text", x, y, size, text }            engrave label
+ *   { kind: "engrave", pts: [[x, y], ...] }       closed outline, engraved (watermark)
  *
  * Size parameters may be numbers or functions (x, y) => number, which is how
  * graded (spatially varying) patterns are made.
@@ -15,9 +16,9 @@
  * two pieces. A junction joining 3+ pieces locks the sheet.
  */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory();
-  else root.Kirigami = factory();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./fonts/jetbrains-mono.js"));
+  else root.Kirigami = factory(root.KirigamiFont);
+})(typeof self !== "undefined" ? self : this, function (FONT) {
   "use strict";
 
   const val = (p, x, y) => (typeof p === "function" ? p(x, y) : p);
@@ -240,6 +241,30 @@
     return out;
   }
 
+  /* ---------------- design ID: ties a cut sample back to its settings ---------------- */
+  const PREFIX = { squares: "SQ", triangles: "TR", hinge: "LH", spiral: "SP", rings: "RG", reentrant: "RE" };
+
+  /** Short ID for a design, e.g. "TR c12 h0.5-2" (graded hinge from 0.5 to 2 mm). */
+  function designId(name, p) {
+    const pre = PREFIX[name];
+    const r = (v) => +(+v).toFixed(2);
+    switch (name) {
+      case "squares":
+      case "triangles": {
+        const h = p.hinge === p.hingeEnd ? r(p.hinge) : `${r(p.hinge)}-${r(p.hingeEnd)}`;
+        return `${pre} c${r(p.cell)} h${h}`;
+      }
+      case "hinge": {
+        const b = p.bridge === p.bridgeEnd ? r(p.bridge) : `${r(p.bridge)}-${r(p.bridgeEnd)}`;
+        return `${pre} s${r(p.slit)} b${b} p${r(p.pitch)}`;
+      }
+      case "spiral": return `${pre} p${r(p.pitch)}`;
+      case "rings": return `${pre} g${r(p.ringGap)} b${r(p.bridge)}x${p.bridges}`;
+      case "reentrant": return `${pre} c${r(p.cell)} d${r(p.depth)} w${r(p.wall)}`;
+    }
+    return pre;
+  }
+
   /** Bounding box of a shape list -> { w, h } measured from the origin. */
   function bounds(shapes) {
     let w = 0, h = 0;
@@ -251,6 +276,55 @@
   }
   // fit the sheet to the lattice; if nothing fits (cell > sheet) keep the requested size
   const fitted = (shapes, p) => (shapes.length ? { shapes, ...bounds(shapes) } : { shapes, w: p.width, h: p.height });
+
+  /** Shapes moved by (dx, dy). */
+  function translate(shapes, dx, dy) {
+    return shapes.map((s) => {
+      if (s.pts) return { ...s, pts: s.pts.map(([x, y]) => [x + dx, y + dy]) };
+      if (s.kind === "arc") return { ...s, cx: s.cx + dx, cy: s.cy + dy };
+      if (s.kind === "text") return { ...s, x: s.x + dx, y: s.y + dy };
+      return s;
+    });
+  }
+
+  /* ---------------- watermark: text as engraved vector outlines ---------------- */
+  // size = cap height, pad = frame-to-text margin, gap = frame-to-design spacing (mm)
+  const WATERMARK = { size: 2.5, pad: 0.8, gap: 1.5 };
+
+  /**
+   * `text` drawn with the font's own glyph outlines inside a rectangular frame
+   * whose top-left corner is at (x, y), all as "engrave" shapes. The frame's
+   * height depends only on `size`, so every ID gets the same tag. Characters
+   * the font lacks leave a blank. Returns { shapes, w, h }; blank text, nothing.
+   */
+  function watermark(text, { x = 0, y = 0, size = WATERMARK.size, pad = WATERMARK.pad } = {}) {
+    if (!FONT) throw new Error("watermark: load fonts/jetbrains-mono.js before patterns.js");
+    const chars = [...String(text).trim()];
+    if (!chars.length) return { shapes: [], w: 0, h: 0 };
+    const k = size / FONT.cap; // mm per font unit
+    const glyphs = [];
+    let pen = 0;
+    for (const ch of chars) {
+      const [adv, ...contours] = FONT.glyphs[ch] || FONT.glyphs[" "];
+      for (const c of contours) {
+        const pts = [];
+        for (let i = 0; i < c.length; i += 2) pts.push([x + pad + (pen + c[i]) * k, y + pad + (FONT.top - c[i + 1]) * k]);
+        glyphs.push({ kind: "engrave", pts });
+      }
+      pen += adv;
+    }
+    const w = pen * k + 2 * pad, h = (FONT.top - FONT.bottom) * k + 2 * pad;
+    const frame = { kind: "engrave", pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] };
+    return { shapes: [frame, ...glyphs], w, h };
+  }
+
+  /** Put a watermark above a design { shapes, w, h }; the design moves down by `oy`. */
+  function addWatermark({ shapes, w, h }, text, { size, pad, gap = WATERMARK.gap } = {}) {
+    const wm = watermark(text, { size, pad });
+    if (!wm.shapes.length) return { shapes, w, h, oy: 0 };
+    const oy = wm.h + gap;
+    return { shapes: [...translate(shapes, 0, oy), ...wm.shapes], w: Math.max(w, wm.w), h: h + oy, oy };
+  }
 
   /* ---------------- measurement + SVG ---------------- */
   function cutLength(shapes) {
@@ -276,15 +350,15 @@
     return `<path d="M${f(x0)},${f(y0)} A${f(s.r)},${f(s.r)} 0 ${large} 1 ${f(x1)},${f(y1)}"/>`;
   }
 
-  /** All cut geometry as a single SVG path `d` string. */
+  /** All outlines (cut or engraved, not text) as a single SVG path `d` string. */
   function pathData(shapes) {
     const out = [];
     const pt = (p) => f(p[0]) + " " + f(p[1]);
     for (const s of shapes) {
-      if ((s.kind === "line" || s.kind === "poly") && s.pts.length > 1) {
+      if (s.pts && s.pts.length > 1) {
         out.push("M" + pt(s.pts[0]));
         for (let i = 1; i < s.pts.length; i++) out.push("L" + pt(s.pts[i]));
-        if (s.kind === "poly") out.push("Z");
+        if (s.kind !== "line") out.push("Z");
       } else if (s.kind === "arc") {
         const full = s.a1 - s.a0 >= 2 * Math.PI - 1e-6;
         const a1 = full ? s.a0 + Math.PI : s.a1;
@@ -300,16 +374,19 @@
 
   /**
    * toSVG(shapes, w, h, {preview})
-   *  export  : red 0.01 mm hairlines (cut), blue text (engrave), mm units
+   *  export  : red 0.01 mm hairlines (cut), blue text and blue 0.01 mm
+   *            hairline outlines (engrave), mm units
    *  preview : same geometry, screen-friendly non-scaling strokes
    */
   function toSVG(shapes, w, h, { preview = false, pad = 0 } = {}) {
-    const cut = [], eng = [];
+    const cut = [], eng = [], marks = [];
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const points = (pts) => pts.map((p) => f(p[0]) + "," + f(p[1])).join(" ");
     for (const s of shapes) {
-      if (s.kind === "line") cut.push(`<polyline points="${s.pts.map((p) => f(p[0]) + "," + f(p[1])).join(" ")}"/>`);
-      else if (s.kind === "poly") cut.push(`<polygon points="${s.pts.map((p) => f(p[0]) + "," + f(p[1])).join(" ")}"/>`);
+      if (s.kind === "line") cut.push(`<polyline points="${points(s.pts)}"/>`);
+      else if (s.kind === "poly") cut.push(`<polygon points="${points(s.pts)}"/>`);
       else if (s.kind === "arc") cut.push(arcPath(s));
+      else if (s.kind === "engrave") marks.push(s);
       else if (s.kind === "text") eng.push(`<text x="${f(s.x)}" y="${f(s.y)}" font-size="${s.size}" font-family="sans-serif">${esc(s.text)}</text>`);
     }
     const vb = `${f(-pad)} ${f(-pad)} ${f(w + 2 * pad)} ${f(h + 2 * pad)}`;
@@ -319,19 +396,24 @@
       : `stroke="#FF0000" stroke-width="0.01"`;
     // preview: one <path> for all cuts, so 500k-segment patterns stay responsive
     const cutG = preview
-      ? `<path d="${pathData(shapes)}" vector-effect="non-scaling-stroke"/>`
+      ? `<path d="${pathData(shapes.filter((s) => s.kind !== "engrave"))}" vector-effect="non-scaling-stroke"/>`
       : cut.join("\n");
+    // engraved outlines: hairlines like the cuts, but blue
+    const markG = !marks.length ? []
+      : preview ? [`<path d="${pathData(marks)}" fill="none" stroke="#2f6fdb" stroke-width="1" vector-effect="non-scaling-stroke"/>`]
+      : [`<g fill="none" stroke="#0000FF" stroke-width="0.01">`, ...marks.map((s) => `<polygon points="${points(s.pts)}"/>`), `</g>`];
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="${vb}" preserveAspectRatio="xMidYMid meet">`,
       `<g id="cut" fill="none" ${stroke}>`, cutG, `</g>`,
-      `<g id="engrave" fill="${preview ? "#2f6fdb" : "#0000FF"}" stroke="none">`, ...eng, `</g>`,
+      `<g id="engrave" fill="${preview ? "#2f6fdb" : "#0000FF"}" stroke="none">`, ...markG, ...eng, `</g>`,
       `</svg>`,
     ].join("\n");
   }
 
   return {
-    PATTERNS, defaults, gradeX,
+    PATTERNS, defaults, designId, gradeX,
     rotatingSquares, rotatingTriangles, livingHinge, spiral, bridgedRings, reentrant,
+    translate, WATERMARK, watermark, addWatermark,
     cutLength, toSVG, bounds, pathData,
   };
 });

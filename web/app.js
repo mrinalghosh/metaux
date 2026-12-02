@@ -4,10 +4,10 @@
   const K = window.Kirigami;
   const $ = (id) => document.getElementById(id);
   const LABEL_H = 5; // mm reserved above the pattern for the engraved ID
-  const PREFIX = { squares: "SQ", triangles: "TR", hinge: "LH", spiral: "SP", rings: "RG", reentrant: "RE" };
+  const LABEL_MAX = 64; // characters; each one is geometry once watermarked
   const ROUND = new Set(["spiral", "rings"]);
 
-  const state = { pattern: "squares", params: K.defaults("squares"), labelOn: true, labelText: "", labelEdited: false };
+  const state = { pattern: "squares", params: K.defaults("squares"), labelOn: true, labelText: "", labelEdited: false, watermark: false };
   const lock = { on: false, ratio: 1, wanted: false }; // ratio = height / width, fixed when the lock engages
 
   /* ---------- URL hash <-> state, so a design can be shared or logged ---------- */
@@ -22,14 +22,16 @@
       const v = parseFloat(h.get(k));
       if (Number.isFinite(v)) state.params[k] = Math.min(d.max, Math.max(d.min, v));
     }
-    if (h.get("label")) { state.labelText = h.get("label"); state.labelEdited = true; } // empty = auto
+    if (h.get("label")) { state.labelText = h.get("label").slice(0, LABEL_MAX); state.labelEdited = true; } // empty = auto
     if (h.get("lbl") === "0") state.labelOn = false;
+    state.watermark = h.get("wm") === "1";
     lock.wanted = h.get("lock") === "1";
   }
   function writeHash() {
     const h = new URLSearchParams({ p: state.pattern, ...state.params });
     if (state.labelEdited) h.set("label", state.labelText);
     if (!state.labelOn) h.set("lbl", "0");
+    if (state.watermark) h.set("wm", "1");
     if (lock.on) h.set("lock", "1");
     history.replaceState(null, "", "#" + h.toString());
   }
@@ -142,36 +144,15 @@
   }
 
   /* ---------- build + preview ---------- */
-  function autoLabel() {
-    const p = state.params, pre = PREFIX[state.pattern];
-    const r = (v) => +(+v).toFixed(2);
-    switch (state.pattern) {
-      case "squares":
-      case "triangles": {
-        const h = p.hinge === p.hingeEnd ? r(p.hinge) : `${r(p.hinge)}-${r(p.hingeEnd)}`;
-        return `${pre} c${r(p.cell)} h${h}`;
-      }
-      case "hinge": {
-        const b = p.bridge === p.bridgeEnd ? r(p.bridge) : `${r(p.bridge)}-${r(p.bridgeEnd)}`;
-        return `${pre} s${r(p.slit)} b${b} p${r(p.pitch)}`;
-      }
-      case "spiral": return `${pre} p${r(p.pitch)}`;
-      case "rings": return `${pre} g${r(p.ringGap)} b${r(p.bridge)}x${p.bridges}`;
-      case "reentrant": return `${pre} c${r(p.cell)} d${r(p.depth)} w${r(p.wall)}`;
-    }
-    return pre;
-  }
-
+  // pw = the pattern's own width (the sheet outline); w can be wider for a long watermark
   function build() {
-    const { shapes, w, h } = K.PATTERNS[state.pattern].build({ ...state.params });
-    if (!state.labelOn) return { shapes, w, h, oy: 0 };
-    const moved = shapes.map((s) => {
-      if (s.pts) return { ...s, pts: s.pts.map(([x, y]) => [x, y + LABEL_H]) };
-      if (s.kind === "arc") return { ...s, cy: s.cy + LABEL_H };
-      return s;
-    });
+    const design = K.PATTERNS[state.pattern].build({ ...state.params });
+    const pw = design.w;
+    if (!state.labelOn) return { ...design, oy: 0, pw };
+    if (state.watermark) return { ...K.addWatermark(design, state.labelText), pw };
+    const moved = K.translate(design.shapes, 0, LABEL_H);
     moved.push({ kind: "text", x: 0, y: LABEL_H - 1.4, size: 3, text: state.labelText });
-    return { shapes: moved, w, h: h + LABEL_H, oy: LABEL_H };
+    return { shapes: moved, w: design.w, h: design.h + LABEL_H, oy: LABEL_H, pw };
   }
 
   const HEAVY_MS = 120; // a render slower than this stops live slider updates
@@ -179,8 +160,9 @@
   let current = null;
   let raf = 0;
   function update() {
-    if (!state.labelEdited) state.labelText = autoLabel();
+    if (!state.labelEdited) state.labelText = K.designId(state.pattern, state.params);
     $("label-text").value = state.labelText;
+    $("watermark").disabled = !state.labelOn; // the watermark is a way of drawing the label
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(draw);
     writeHash();
@@ -189,13 +171,13 @@
   function draw() {
     const t0 = performance.now();
     current = build();
-    const { shapes, w, h, oy } = current;
+    const { shapes, w, h, oy, pw } = current;
     const pad = Math.max(w, h) * 0.01;
     let svg = K.toSVG(shapes, w, h, { preview: true, pad });
     const ph = h - oy;
     const sheet = ROUND.has(state.pattern)
-      ? `<circle class="sheet" cx="${w / 2}" cy="${oy + ph / 2}" r="${w / 2}"/>`
-      : `<rect class="sheet" x="0" y="${oy}" width="${w}" height="${ph}"/>`;
+      ? `<circle class="sheet" cx="${pw / 2}" cy="${oy + ph / 2}" r="${pw / 2}"/>`
+      : `<rect class="sheet" x="0" y="${oy}" width="${pw}" height="${ph}"/>`;
     svg = svg.replace(/(<svg[^>]*>)/, `$1${sheet}`);
     $("preview").innerHTML = svg;
 
@@ -206,7 +188,7 @@
     $("stat-size").textContent = `${fmt(w)} × ${fmt(h)} mm`;
     $("stat-cut").textContent = L > 1000 ? `${(L / 1000).toFixed(2)} m` : `${Math.round(L)} mm`;
     $("stat-time").textContent = secs < 90 ? `${Math.round(secs)} s` : `${Math.floor(secs / 60)} min ${Math.round(secs % 60)} s`;
-    const cuts = shapes.filter((s) => s.kind !== "text").length;
+    const cuts = shapes.filter((s) => s.kind !== "text" && s.kind !== "engrave").length;
     $("dims").textContent = cuts
       ? `${fmt(w)} × ${fmt(h)} mm · ${cuts.toLocaleString()} paths`
       : "nothing to cut — cell is larger than the sheet";
@@ -248,6 +230,7 @@
     update();
   };
   $("label-on").onchange = (e) => { state.labelOn = e.target.checked; update(); };
+  $("watermark").onchange = (e) => { state.watermark = e.target.checked; update(); };
   $("label-text").oninput = (e) => {
     state.labelText = e.target.value;
     state.labelEdited = e.target.value !== "";
@@ -258,6 +241,7 @@
   readHash();
   engageLock(!!lock.wanted);
   $("label-on").checked = state.labelOn;
+  $("watermark").checked = state.watermark;
   renderPatternButtons();
   renderParams();
   update();
