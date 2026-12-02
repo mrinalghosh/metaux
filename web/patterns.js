@@ -171,7 +171,7 @@
         hinge: { label: "Hinge (left)", min: 0.05, max: 5, step: 0.05, value: 0.8, unit: "mm" },
         hingeEnd: { label: "Hinge (right)", min: 0.05, max: 5, step: 0.05, value: 0.8, unit: "mm" },
       },
-      build: (p) => fitted(rotatingSquares({ ...p, hinge: gradeX(p.hinge, p.hingeEnd, p.width) })),
+      build: (p) => fitted(rotatingSquares({ ...p, hinge: gradeX(p.hinge, p.hingeEnd, p.width) }), p),
     },
     triangles: {
       label: "Rotating triangles",
@@ -183,7 +183,7 @@
         hinge: { label: "Hinge (left)", min: 0.05, max: 5, step: 0.05, value: 0.8, unit: "mm" },
         hingeEnd: { label: "Hinge (right)", min: 0.05, max: 5, step: 0.05, value: 0.8, unit: "mm" },
       },
-      build: (p) => fitted(rotatingTriangles({ ...p, hinge: gradeX(p.hinge, p.hingeEnd, p.width) })),
+      build: (p) => fitted(rotatingTriangles({ ...p, hinge: gradeX(p.hinge, p.hingeEnd, p.width) }), p),
     },
     hinge: {
       label: "Living hinge",
@@ -249,7 +249,8 @@
     }
     return { w, h };
   }
-  const fitted = (shapes) => ({ shapes, ...bounds(shapes) });
+  // fit the sheet to the lattice; if nothing fits (cell > sheet) keep the requested size
+  const fitted = (shapes, p) => (shapes.length ? { shapes, ...bounds(shapes) } : { shapes, w: p.width, h: p.height });
 
   /* ---------------- measurement + SVG ---------------- */
   function cutLength(shapes) {

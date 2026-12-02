@@ -123,3 +123,10 @@ test("lattice counts tolerate floating-point division (3.3 / 1.1 = 3 cells)", ()
   const sq = K.bounds(K.rotatingSquares({ width: 3.3, height: 3.3, cell: 1.1, hinge: 0.1 }));
   assert.ok(close(sq.w, 3.3) && close(sq.h, 3.3), `squares came out ${sq.w} × ${sq.h}`);
 });
+
+test("a cell larger than the sheet yields no cuts but keeps the sheet size", () => {
+  const b = K.PATTERNS.squares.build({ ...K.defaults("squares"), width: 20, height: 20, cell: 40 });
+  assert.equal(b.shapes.length, 0);
+  assert.equal(b.w, 20);
+  assert.equal(b.h, 20);
+});

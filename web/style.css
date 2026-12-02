@@ -111,6 +111,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 1px solid var
   background: var(--ink); color: var(--bg); border: 1px solid var(--ink); border-radius: 0; cursor: pointer; transition: 0.12s;
 }
 .btn:hover { background: var(--bg); color: var(--ink); }
+.btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn:disabled:hover { background: var(--ink); color: var(--bg); }
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); padding: 8px; font-size: 10.5px; }
 .btn.ghost:hover { background: var(--hover); }
 

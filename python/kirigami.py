@@ -373,6 +373,8 @@ def main():
         w, h = a.bed_width, a.bed_height
         if placed < total:
             print(f"warning: only {placed}/{total} tiles fit on the bed")
+    if not any(kind != "text" for kind, _ in s):
+        ap.exit(1, "error: nothing to cut (is the cell larger than the sheet?)\n")
     write_svg(a.out, w, h, s)
     print(f"wrote {a.out} ({w} x {h} mm)")
 

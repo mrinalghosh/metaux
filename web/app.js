@@ -153,7 +153,11 @@
     $("stat-size").textContent = `${fmt(w)} × ${fmt(h)} mm`;
     $("stat-cut").textContent = L > 1000 ? `${(L / 1000).toFixed(2)} m` : `${Math.round(L)} mm`;
     $("stat-time").textContent = secs < 90 ? `${Math.round(secs)} s` : `${Math.floor(secs / 60)} min ${Math.round(secs % 60)} s`;
-    $("dims").textContent = `${fmt(w)} × ${fmt(h)} mm · ${shapes.length.toLocaleString()} paths`;
+    const cuts = shapes.filter((s) => s.kind !== "text").length;
+    $("dims").textContent = cuts
+      ? `${fmt(w)} × ${fmt(h)} mm · ${cuts.toLocaleString()} paths`
+      : "nothing to cut — cell is larger than the sheet";
+    $("download").disabled = !cuts;
     lastCost = performance.now() - t0;
   }
   const fmt = (n) => +n.toFixed(1);
