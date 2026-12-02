@@ -176,3 +176,22 @@ test("kirigami.py --watermark engraves the design ID or the given text", { skip:
   assert.equal(engraved("t.svg").n, ids.reduce((n, id) => n + K.watermark(id).shapes.length, 0));
   assert.equal(cli("testsheet", "--watermark", "x", "-o", path.join(dir, "x.svg")).status, 2);
 });
+
+test("kirigami.py finds the font through a symlink and says so when it can't", { skip: !hasPython && "python3 not found" }, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "metaux-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = (script, ...args) => spawnSync("python3", ["-B", script, ...args, "-o", path.join(dir, "out.svg")], { cwd: dir, encoding: "utf8" });
+
+  const link = path.join(dir, "kirigami");
+  fs.symlinkSync(path.join(PY_DIR, "kirigami.py"), link);
+  const linked = run(link, "squares", "--watermark");
+  assert.equal(linked.status, 0, linked.stderr);
+
+  // a lone copy has no web/fonts/: a clear error, not a traceback, and only when watermarking
+  const copy = path.join(dir, "copy.py");
+  fs.copyFileSync(path.join(PY_DIR, "kirigami.py"), copy);
+  const lone = run(copy, "squares", "--watermark");
+  assert.equal(lone.status, 1);
+  assert.match(lone.stderr, /^error: watermark font not found/);
+  assert.equal(run(copy, "squares").status, 0);
+});
