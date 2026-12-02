@@ -3,52 +3,61 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>metaux — parametric kirigami</title>
+  <title>metaux</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <aside class="panel">
-    <header class="brand">
-      <h1>metaux</h1>
-      <p>Parametric cut patterns for laser cutting</p>
+  <div class="app">
+    <header class="hbar">
+      <div class="brand">metaux <span>/ parametric kirigami</span></div>
+      <div class="count" id="dims"></div>
+      <a class="hlink" href="https://github.com/mrinalghosh/metaux" target="_blank" rel="noopener">source ↗</a>
     </header>
 
-    <nav id="patterns" class="patterns" aria-label="Pattern"></nav>
-    <p id="note" class="note"></p>
+    <nav id="patterns" class="fbar" aria-label="Pattern"></nav>
 
-    <section id="params" class="params" aria-label="Parameters"></section>
+    <div class="main">
+      <section class="stage">
+        <div class="shead">
+          <span><i class="dot"></i>preview</span>
+          <span class="legend"><i class="sw cut"></i>cut <i class="sw eng"></i>engrave</span>
+        </div>
+        <div class="cwrap">
+          <i class="tick tl"></i><i class="tick tr"></i><i class="tick bl"></i><i class="tick br"></i>
+          <div id="preview" class="preview" aria-label="Pattern preview"></div>
+        </div>
+      </section>
 
-    <section class="group">
-      <label class="check">
-        <input type="checkbox" id="label-on" checked />
-        Engrave ID label
-      </label>
-      <input type="text" id="label-text" class="text" spellcheck="false" />
-    </section>
+      <aside class="side">
+        <div class="shead"><span>parameters</span></div>
+        <p id="note" class="note"></p>
+        <section id="params" class="params" aria-label="Parameters"></section>
 
-    <section class="group stats" aria-live="polite">
-      <div><span>Sheet</span><b id="stat-size">–</b></div>
-      <div><span>Cut length</span><b id="stat-cut">–</b></div>
-      <div>
-        <span>Est. time at
-          <input type="number" id="speed" value="20" min="1" max="1000" step="1" aria-label="Cut speed" /> mm/s
-        </span>
-        <b id="stat-time">–</b>
-      </div>
-    </section>
-
-    <section class="actions">
-      <button id="download" class="primary">Download SVG</button>
-      <button id="copy-link">Copy link</button>
-      <button id="reset">Reset</button>
-    </section>
-    <p class="legend"><i class="sw cut"></i>cut (red hairline) <i class="sw eng"></i>engrave (blue)</p>
-  </aside>
-
-  <main class="stage">
-    <div id="preview" class="preview" aria-label="Pattern preview"></div>
-    <div id="dims" class="dims"></div>
-  </main>
+        <section class="detail" aria-live="polite">
+          <div class="drow"><span class="dk">sheet</span><span class="dv" id="stat-size">–</span></div>
+          <div class="drow"><span class="dk">cut length</span><span class="dv" id="stat-cut">–</span></div>
+          <div class="drow">
+            <span class="dk">time @ <input type="number" id="speed" value="20" min="1" max="1000" step="1" aria-label="Cut speed in mm per second" /> mm/s</span>
+            <span class="dv" id="stat-time">–</span>
+          </div>
+          <div class="drow">
+            <label class="dk check"><input type="checkbox" id="label-on" checked /> label</label>
+            <input type="text" id="label-text" class="ltext" spellcheck="false" aria-label="Engraved label text" />
+          </div>
+          <div class="dact">
+            <button id="download" class="btn">download svg</button>
+          </div>
+          <div class="dact">
+            <button id="copy-link" class="btn ghost">copy link</button>
+            <button id="reset" class="btn ghost">reset</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
 
   <script src="patterns.js"></script>
   <script src="app.js"></script>

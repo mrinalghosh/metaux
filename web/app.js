@@ -36,7 +36,7 @@
     nav.innerHTML = "";
     for (const [name, def] of Object.entries(K.PATTERNS)) {
       const b = document.createElement("button");
-      b.textContent = def.label;
+      b.textContent = def.label.toLowerCase();
       b.setAttribute("aria-pressed", String(name === state.pattern));
       b.onclick = () => {
         state.pattern = name;
@@ -130,7 +130,7 @@
   function draw() {
     current = build();
     const { shapes, w, h, oy } = current;
-    const pad = Math.max(w, h) * 0.03;
+    const pad = Math.max(w, h) * 0.01;
     let svg = K.toSVG(shapes, w, h, { preview: true, pad });
     const ph = h - oy;
     const sheet = ROUND.has(state.pattern)
@@ -168,11 +168,11 @@
     a.download = `${name}.svg`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(`Saved ${a.download}`);
+    toast(`saved ${a.download}`);
   };
   $("copy-link").onclick = async () => {
-    try { await navigator.clipboard.writeText(location.href); toast("Link copied"); }
-    catch { toast("Copy failed — use the address bar"); }
+    try { await navigator.clipboard.writeText(location.href); toast("link copied"); }
+    catch { toast("copy failed — use the address bar"); }
   };
   $("reset").onclick = () => {
     state.params = K.defaults(state.pattern);

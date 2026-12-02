@@ -288,7 +288,7 @@
     const vb = `${f(-pad)} ${f(-pad)} ${f(w + 2 * pad)} ${f(h + 2 * pad)}`;
     const size = preview ? `width="100%" height="100%"` : `width="${f(w)}mm" height="${f(h)}mm"`;
     const stroke = preview
-      ? `stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke" stroke-linecap="round"`
+      ? `stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"`
       : `stroke="#FF0000" stroke-width="0.01"`;
     const cutG = preview
       ? cut.map((c) => c.replace(/\/>$/, ` vector-effect="non-scaling-stroke"/>`)).join("\n")
