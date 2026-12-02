@@ -4,7 +4,6 @@
   const K = window.Kirigami;
   const $ = (id) => document.getElementById(id);
   const LABEL_H = 5; // mm reserved above the pattern for the engraved ID
-  const PREFIX = { squares: "SQ", triangles: "TR", hinge: "LH", spiral: "SP", rings: "RG", reentrant: "RE" };
   const ROUND = new Set(["spiral", "rings"]);
 
   const state = { pattern: "squares", params: K.defaults("squares"), labelOn: true, labelText: "", labelEdited: false };
@@ -142,26 +141,6 @@
   }
 
   /* ---------- build + preview ---------- */
-  function autoLabel() {
-    const p = state.params, pre = PREFIX[state.pattern];
-    const r = (v) => +(+v).toFixed(2);
-    switch (state.pattern) {
-      case "squares":
-      case "triangles": {
-        const h = p.hinge === p.hingeEnd ? r(p.hinge) : `${r(p.hinge)}-${r(p.hingeEnd)}`;
-        return `${pre} c${r(p.cell)} h${h}`;
-      }
-      case "hinge": {
-        const b = p.bridge === p.bridgeEnd ? r(p.bridge) : `${r(p.bridge)}-${r(p.bridgeEnd)}`;
-        return `${pre} s${r(p.slit)} b${b} p${r(p.pitch)}`;
-      }
-      case "spiral": return `${pre} p${r(p.pitch)}`;
-      case "rings": return `${pre} g${r(p.ringGap)} b${r(p.bridge)}x${p.bridges}`;
-      case "reentrant": return `${pre} c${r(p.cell)} d${r(p.depth)} w${r(p.wall)}`;
-    }
-    return pre;
-  }
-
   function build() {
     const { shapes, w, h } = K.PATTERNS[state.pattern].build({ ...state.params });
     if (!state.labelOn) return { shapes, w, h, oy: 0 };
@@ -179,7 +158,7 @@
   let current = null;
   let raf = 0;
   function update() {
-    if (!state.labelEdited) state.labelText = autoLabel();
+    if (!state.labelEdited) state.labelText = K.designId(state.pattern, state.params);
     $("label-text").value = state.labelText;
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(draw);

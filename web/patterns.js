@@ -241,6 +241,30 @@
     return out;
   }
 
+  /* ---------------- design ID: ties a cut sample back to its settings ---------------- */
+  const PREFIX = { squares: "SQ", triangles: "TR", hinge: "LH", spiral: "SP", rings: "RG", reentrant: "RE" };
+
+  /** Short ID for a design, e.g. "TR c12 h0.5-2" (graded hinge from 0.5 to 2 mm). */
+  function designId(name, p) {
+    const pre = PREFIX[name];
+    const r = (v) => +(+v).toFixed(2);
+    switch (name) {
+      case "squares":
+      case "triangles": {
+        const h = p.hinge === p.hingeEnd ? r(p.hinge) : `${r(p.hinge)}-${r(p.hingeEnd)}`;
+        return `${pre} c${r(p.cell)} h${h}`;
+      }
+      case "hinge": {
+        const b = p.bridge === p.bridgeEnd ? r(p.bridge) : `${r(p.bridge)}-${r(p.bridgeEnd)}`;
+        return `${pre} s${r(p.slit)} b${b} p${r(p.pitch)}`;
+      }
+      case "spiral": return `${pre} p${r(p.pitch)}`;
+      case "rings": return `${pre} g${r(p.ringGap)} b${r(p.bridge)}x${p.bridges}`;
+      case "reentrant": return `${pre} c${r(p.cell)} d${r(p.depth)} w${r(p.wall)}`;
+    }
+    return pre;
+  }
+
   /** Bounding box of a shape list -> { w, h } measured from the origin. */
   function bounds(shapes) {
     let w = 0, h = 0;
@@ -387,7 +411,7 @@
   }
 
   return {
-    PATTERNS, defaults, gradeX,
+    PATTERNS, defaults, designId, gradeX,
     rotatingSquares, rotatingTriangles, livingHinge, spiral, bridgedRings, reentrant,
     translate, WATERMARK, watermark, addWatermark,
     cutLength, toSVG, bounds, pathData,
