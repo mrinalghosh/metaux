@@ -1,4 +1,4 @@
-# metamatic
+# metaux
 
 Parametric cut patterns for laser-cut kirigami and mechanical metamaterials.
 Move the sliders, watch the pattern update, and download a cut-ready SVG.
