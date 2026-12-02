@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>metamatic — parametric kirigami</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside class="panel">
+    <header class="brand">
+      <h1>metamatic</h1>
+      <p>Parametric cut patterns for laser cutting</p>
+    </header>
+
+    <nav id="patterns" class="patterns" aria-label="Pattern"></nav>
+    <p id="note" class="note"></p>
+
+    <section id="params" class="params" aria-label="Parameters"></section>
+
+    <section class="group">
+      <label class="check">
+        <input type="checkbox" id="label-on" checked />
+        Engrave ID label
+      </label>
+      <input type="text" id="label-text" class="text" spellcheck="false" />
+    </section>
+
+    <section class="group stats" aria-live="polite">
+      <div><span>Sheet</span><b id="stat-size">–</b></div>
+      <div><span>Cut length</span><b id="stat-cut">–</b></div>
+      <div>
+        <span>Est. time at
+          <input type="number" id="speed" value="20" min="1" max="1000" step="1" aria-label="Cut speed" /> mm/s
+        </span>
+        <b id="stat-time">–</b>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button id="download" class="primary">Download SVG</button>
+      <button id="copy-link">Copy link</button>
+      <button id="reset">Reset</button>
+    </section>
+    <p class="legend"><i class="sw cut"></i>cut (red hairline) <i class="sw eng"></i>engrave (blue)</p>
+  </aside>
+
+  <main class="stage">
+    <div id="preview" class="preview" aria-label="Pattern preview"></div>
+    <div id="dims" class="dims"></div>
+  </main>
+
+  <script src="patterns.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
