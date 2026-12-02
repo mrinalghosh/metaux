@@ -21,7 +21,7 @@
       const v = parseFloat(h.get(k));
       if (Number.isFinite(v)) state.params[k] = Math.min(d.max, Math.max(d.min, v));
     }
-    if (h.has("label")) { state.labelText = h.get("label"); state.labelEdited = true; }
+    if (h.get("label")) { state.labelText = h.get("label"); state.labelEdited = true; } // empty = auto
     if (h.get("lbl") === "0") state.labelOn = false;
   }
   function writeHash() {
