@@ -32,10 +32,14 @@ Open `web/index.html` in a browser. Nothing to install, no build step.
   the slider. Remember your laser's kerf (~0.1–0.2 mm) when picking hinges.
 - **Engrave ID label** adds a blue text label (e.g. `TR c12 h0.5-2`) above the
   pattern so each physical sample matches its notes.
+- **Watermark** (optional, off by default) draws that label as vector paths
+  instead: the letters' own outlines inside a rectangle, as blue 0.01 mm
+  hairlines. Laser drivers that skip `<text>` (Epilog's does) still engrave it.
+  Labels are capped at 64 characters.
 - **Cut length / est. time** help you plan bed time at your cutter's speed.
 - **Copy link** stores the exact design in the URL, handy for a lab log.
 - **Download SVG** exports in real millimetres: red `#FF0000` 0.01 mm
-  hairlines = cut, blue `#0000FF` = engrave.
+  hairlines = cut, blue `#0000FF` = engrave (text, or watermark hairlines).
 
 Or serve it locally: `npm start` → http://localhost:8000
 
@@ -50,14 +54,20 @@ python3 python/kirigami.py testsheet --bed-width 300 --bed-height 200 \
     --hinges 0.5,0.8,1.2,1.6 -o testsheet.svg
 ```
 
+`--watermark` engraves the design's ID (`SQ c8 h0.8`) above it as a vector
+watermark; `--watermark "batch 7"` engraves your own text. On a test sheet it
+gives every tile its own ID (`SQ-0.8`).
+
 ## Layout
 
 ```
 web/patterns.js   pattern library (browser + Node), the single source of geometry
+web/fonts/        watermark glyph outlines (generated) and their font licence
 web/app.js        slider UI
 web/index.html    page
 web/style.css     styles (light + dark)
 python/kirigami.py  CLI generator and test sheets
+tools/build_font.py regenerates web/fonts/ from a font file
 tests/            Node tests: `npm test`
 CLAUDE.md         commit conventions and project notes
 ```
@@ -72,6 +82,18 @@ passing at every commit. See [CLAUDE.md](CLAUDE.md) for the conventions.
 1. Write a generator in `web/patterns.js` that returns shapes in mm.
 2. Register it in `PATTERNS` with its slider ranges; the UI picks it up.
 3. Add a test in `tests/patterns.test.js`.
+
+## Watermark font
+
+The watermark's letters are JetBrains Mono's own outlines (SIL OFL 1.1, see
+`web/fonts/OFL.txt`), flattened into polygons once and committed, so neither
+the UI nor the CLI needs a font library. To regenerate them (only needed to
+change the font or the character set), use freetype-py:
+
+```sh
+pip install freetype-py
+python3 tools/build_font.py path/to/JetBrainsMono-Regular.ttf
+```
 
 ## References
 
