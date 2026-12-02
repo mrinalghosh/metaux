@@ -1,0 +1,309 @@
+/*
+ * patterns.js — parametric kirigami pattern library (browser + Node).
+ *
+ * Every generator returns a list of shapes in millimetres:
+ *   { kind: "line", pts: [[x, y], ...] }          open polyline
+ *   { kind: "poly", pts: [[x, y], ...] }          closed polygon
+ *   { kind: "arc",  cx, cy, r, a0, a1 }           arc, radians, a0 < a1
+ *   { kind: "text", x, y, size, text }            engrave label
+ *
+ * Size parameters may be numbers or functions (x, y) => number, which is how
+ * graded (spatially varying) patterns are made.
+ *
+ * Lattice patterns (squares, triangles) follow one rule: cut every interior
+ * edge, leaving a hinge at exactly ONE end, chosen so each hinge joins exactly
+ * two pieces. A junction joining 3+ pieces locks the sheet.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Kirigami = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const val = (p, x, y) => (typeof p === "function" ? p(x, y) : p);
+  const key = (n) => n[0] + "," + n[1];
+  const rect = (x0, y0, w, h) => ({
+    kind: "poly",
+    pts: [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]],
+  });
+
+  /** Linear grade across x: value goes from a (left) to b (right). */
+  function gradeX(a, b, width) {
+    if (b === undefined || b === a) return a;
+    return (x) => a + (b - a) * Math.min(1, Math.max(0, x / width));
+  }
+
+  function latticeCuts(nodes, pos, dirs, throughAt, cell, hinge) {
+    const nd = dirs.length, half = nd / 2;
+    const has = (n) => nodes.has(key(n));
+    const add = (n, d) => [n[0] + d[0], n[1] + d[1]];
+    const shapes = [], boundary = [];
+    for (const k0 of nodes) {
+      const n = k0.split(",").map(Number);
+      for (let k = 0; k < half; k++) {
+        const m = add(n, dirs[k]);
+        if (!has(m)) continue;
+        let leftOk, rightOk;
+        const l = dirs[(k + 1) % nd], r = dirs[(k - 1 + nd) % nd];
+        if (nd === 6) {
+          leftOk = has(add(n, l));
+          rightOk = has(add(n, r));
+        } else {
+          leftOk = has(add(n, l)) && has(add(m, l));
+          rightOk = has(add(n, r)) && has(add(m, r));
+        }
+        if (!leftOk && !rightOk) continue;
+        const p = pos(n), q = pos(m);
+        if (!(leftOk && rightOk)) { boundary.push([p, q]); continue; }
+        const ux = (q[0] - p[0]) / cell, uy = (q[1] - p[1]) / cell;
+        const h = val(hinge, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        const a = throughAt(n, k) ? 0 : h;
+        const b = throughAt(m, k + half) ? 0 : h;
+        shapes.push({ kind: "line", pts: [[p[0] + ux * a, p[1] + uy * a], [q[0] - ux * b, q[1] - uy * b]] });
+      }
+    }
+    for (const [p, q] of boundary) shapes.push({ kind: "line", pts: [p, q] });
+    return shapes;
+  }
+
+  function rotatingSquares({ width = 80, height = 80, cell = 8, hinge = 0.8 } = {}) {
+    const nx = Math.floor(width / cell), ny = Math.floor(height / cell);
+    const nodes = new Set();
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) nodes.add(key([i, j]));
+    const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    const pos = (n) => [n[0] * cell, n[1] * cell];
+    // checkerboard: even nodes cut through horizontally, odd nodes vertically
+    const throughAt = (n, k) => (k % 2 === 0) === ((n[0] + n[1]) % 2 === 0);
+    return latticeCuts(nodes, pos, dirs, throughAt, cell, hinge);
+  }
+
+  function rotatingTriangles({ width = 80, height = 80, cell = 10, hinge = 0.8 } = {}) {
+    const s = Math.sqrt(3) / 2;
+    const ny = Math.floor(height / (cell * s));
+    const nodes = new Set();
+    for (let j = 0; j <= ny; j++) {
+      const i0 = Math.ceil(-j / 2), i1 = Math.floor(width / cell - j / 2 + 1e-9);
+      for (let i = i0; i <= i1; i++) nodes.add(key([i, j]));
+    }
+    const dirs = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]]; // CCW, 60° apart
+    const pos = (n) => [(n[0] + n[1] / 2) * cell, n[1] * cell * s];
+    // around every node: 0°,120°,240° hinged; 60°,180°,300° cut through
+    const throughAt = (n, k) => k % 2 === 1;
+    return latticeCuts(nodes, pos, dirs, throughAt, cell, hinge);
+  }
+
+  function livingHinge({ width = 80, height = 60, slit = 20, bridge = 3, pitch = 2 } = {}) {
+    const shapes = [rect(0, 0, width, height)];
+    let x = val(pitch, 0, 0), col = 0;
+    while (x < width - 0.5) {
+      const b = val(bridge, x, height / 2), period = slit + b;
+      let y = col % 2 === 0 ? b / 2 : b / 2 - period / 2;
+      while (y < height) {
+        const y0 = Math.max(y, 0), y1 = Math.min(y + slit, height);
+        if (y1 - y0 > 0.5) shapes.push({ kind: "line", pts: [[x, y0], [x, y1]] });
+        y += period;
+      }
+      x += val(pitch, x, height / 2);
+      col++;
+    }
+    return shapes;
+  }
+
+  function spiral({ radius = 40, pitch = 4, rStart = 2, stepDeg = 3 } = {}) {
+    const pts = [], rEnd = radius - pitch, step = (stepDeg * Math.PI) / 180;
+    for (let th = 0; ; th += step) {
+      const r = rStart + (pitch * th) / (2 * Math.PI);
+      if (r > rEnd) break;
+      pts.push([radius + r * Math.cos(th), radius + r * Math.sin(th)]);
+    }
+    return [
+      { kind: "line", pts },
+      { kind: "arc", cx: radius, cy: radius, r: radius, a0: 0, a1: 2 * Math.PI },
+    ];
+  }
+
+  function bridgedRings({ radius = 40, ringGap = 4, bridge = 3, bridges = 2, rStart = 4 } = {}) {
+    const shapes = [{ kind: "arc", cx: radius, cy: radius, r: radius, a0: 0, a1: 2 * Math.PI }];
+    const n = Math.max(1, Math.round(bridges));
+    let r = rStart, ring = 0;
+    while (r < radius - val(ringGap, r, 0) * 0.75) {
+      const half = val(bridge, r, 0) / r / 2, seg = (2 * Math.PI) / n;
+      const off = (seg / 2) * (ring % 2);
+      for (let k = 0; k < n; k++) {
+        const a0 = off + k * seg + half, a1 = off + (k + 1) * seg - half;
+        if (a1 > a0) shapes.push({ kind: "arc", cx: radius, cy: radius, r, a0, a1 });
+      }
+      r += val(ringGap, r, 0);
+      ring++;
+    }
+    return shapes;
+  }
+
+  function reentrant({ width = 80, height = 80, cell = 10, depth = 0.25, wall = 2 } = {}) {
+    const shapes = [rect(0, 0, width, height)];
+    const cw = cell, ch = cell * 0.8, hw = cw - wall, hh = ch - wall, pinch = hw * depth;
+    if (hw <= 0 || hh <= 0) return shapes;
+    const nx = Math.floor((width - wall) / cw), ny = Math.floor((height - wall) / ch);
+    const ox = (width - nx * cw + wall) / 2, oy = (height - ny * ch + wall) / 2;
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const x = ox + i * cw, y = oy + j * ch;
+        shapes.push({ kind: "poly", pts: [[x, y], [x + hw, y], [x + hw - pinch, y + hh / 2],
+          [x + hw, y + hh], [x, y + hh], [x + pinch, y + hh / 2]] });
+      }
+    return shapes;
+  }
+
+  /* ---------------- registry: drives the UI sliders ---------------- */
+  const size = (d) => ({ min: 10, max: 400, step: 1, value: d, unit: "mm" });
+  const PATTERNS = {
+    squares: {
+      label: "Rotating squares",
+      note: "Alternating slits. Opens in both directions (auxetic), up to ~1.41×.",
+      params: {
+        width: { label: "Width", ...size(80) },
+        height: { label: "Height", ...size(80) },
+        cell: { label: "Cell size", min: 2, max: 40, step: 0.5, value: 8, unit: "mm" },
+        hinge: { label: "Hinge (left)", min: 0.1, max: 5, step: 0.05, value: 0.8, unit: "mm" },
+        hingeEnd: { label: "Hinge (right)", min: 0.1, max: 5, step: 0.05, value: 0.8, unit: "mm" },
+      },
+      build: (p) => fitted(rotatingSquares({ ...p, hinge: gradeX(p.hinge, p.hingeEnd, p.width) })),
+    },
+    triangles: {
+      label: "Rotating triangles",
+      note: "Triangular lattice, opens into hexagons, up to ~2×. Best for covering domes.",
+      params: {
+        width: { label: "Width", ...size(80) },
+        height: { label: "Height", ...size(80) },
+        cell: { label: "Triangle side", min: 3, max: 50, step: 0.5, value: 10, unit: "mm" },
+        hinge: { label: "Hinge (left)", min: 0.1, max: 5, step: 0.05, value: 0.8, unit: "mm" },
+        hingeEnd: { label: "Hinge (right)", min: 0.1, max: 5, step: 0.05, value: 0.8, unit: "mm" },
+      },
+      build: (p) => fitted(rotatingTriangles({ ...p, hinge: gradeX(p.hinge, p.hingeEnd, p.width) })),
+    },
+    hinge: {
+      label: "Living hinge",
+      note: "Staggered parallel slits. Bends around one axis; pulled sideways it opens into diamonds.",
+      params: {
+        width: { label: "Width", ...size(80) },
+        height: { label: "Height", ...size(60) },
+        slit: { label: "Slit length", min: 3, max: 150, step: 0.5, value: 20, unit: "mm" },
+        bridge: { label: "Bridge (left)", min: 0.3, max: 15, step: 0.1, value: 3, unit: "mm" },
+        bridgeEnd: { label: "Bridge (right)", min: 0.3, max: 15, step: 0.1, value: 3, unit: "mm" },
+        pitch: { label: "Slit spacing", min: 0.5, max: 15, step: 0.1, value: 2, unit: "mm" },
+      },
+      build: (p) => ({ shapes: livingHinge({ ...p, bridge: gradeX(p.bridge, p.bridgeEnd, p.width) }), w: p.width, h: p.height }),
+    },
+    spiral: {
+      label: "Spiral",
+      note: "Archimedean spiral. Hang from the centre and it drops into a cone or helix.",
+      params: {
+        radius: { label: "Radius", min: 10, max: 200, step: 1, value: 40, unit: "mm" },
+        pitch: { label: "Turn spacing", min: 0.8, max: 30, step: 0.1, value: 4, unit: "mm" },
+        rStart: { label: "Inner radius", min: 0.5, max: 30, step: 0.5, value: 2, unit: "mm" },
+      },
+      build: (p) => ({ shapes: spiral(p), w: 2 * p.radius, h: 2 * p.radius }),
+    },
+    rings: {
+      label: "Bridged rings",
+      note: "Concentric cuts with alternating bridges. Push the centre and it pops into a dome.",
+      params: {
+        radius: { label: "Radius", min: 10, max: 200, step: 1, value: 40, unit: "mm" },
+        ringGap: { label: "Ring spacing", min: 1, max: 30, step: 0.1, value: 4, unit: "mm" },
+        bridge: { label: "Bridge length", min: 0.3, max: 15, step: 0.1, value: 3, unit: "mm" },
+        bridges: { label: "Bridges per ring", min: 1, max: 8, step: 1, value: 2, unit: "" },
+        rStart: { label: "Inner radius", min: 1, max: 40, step: 0.5, value: 4, unit: "mm" },
+      },
+      build: (p) => ({ shapes: bridgedRings(p), w: 2 * p.radius, h: 2 * p.radius }),
+    },
+    reentrant: {
+      label: "Re-entrant holes",
+      note: "Bow-tie perforation. Stretch it and it widens instead of narrowing.",
+      params: {
+        width: { label: "Width", ...size(80) },
+        height: { label: "Height", ...size(80) },
+        cell: { label: "Cell size", min: 3, max: 50, step: 0.5, value: 10, unit: "mm" },
+        depth: { label: "Pinch", min: 0, max: 0.45, step: 0.01, value: 0.25, unit: "" },
+        wall: { label: "Wall", min: 0.3, max: 10, step: 0.1, value: 2, unit: "mm" },
+      },
+      build: (p) => ({ shapes: reentrant(p), w: p.width, h: p.height }),
+    },
+  };
+
+  function defaults(name) {
+    const out = {};
+    for (const [k, d] of Object.entries(PATTERNS[name].params)) out[k] = d.value;
+    return out;
+  }
+
+  /** Bounding box of a shape list -> { w, h } measured from the origin. */
+  function bounds(shapes) {
+    let w = 0, h = 0;
+    for (const s of shapes) {
+      if (s.pts) for (const [x, y] of s.pts) { w = Math.max(w, x); h = Math.max(h, y); }
+      else if (s.kind === "arc") { w = Math.max(w, s.cx + s.r); h = Math.max(h, s.cy + s.r); }
+    }
+    return { w, h };
+  }
+  const fitted = (shapes) => ({ shapes, ...bounds(shapes) });
+
+  /* ---------------- measurement + SVG ---------------- */
+  function cutLength(shapes) {
+    let L = 0;
+    const seg = (pts, closed) => {
+      for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (closed && pts.length > 2) L += Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]);
+    };
+    for (const s of shapes) {
+      if (s.kind === "line") seg(s.pts, false);
+      else if (s.kind === "poly") seg(s.pts, true);
+      else if (s.kind === "arc") L += s.r * (s.a1 - s.a0);
+    }
+    return L;
+  }
+
+  const f = (n) => (Math.round(n * 1000) / 1000).toString();
+  function arcPath(s) {
+    if (s.a1 - s.a0 >= 2 * Math.PI - 1e-6) return `<circle cx="${f(s.cx)}" cy="${f(s.cy)}" r="${f(s.r)}"/>`;
+    const x0 = s.cx + s.r * Math.cos(s.a0), y0 = s.cy + s.r * Math.sin(s.a0);
+    const x1 = s.cx + s.r * Math.cos(s.a1), y1 = s.cy + s.r * Math.sin(s.a1);
+    const large = s.a1 - s.a0 > Math.PI ? 1 : 0;
+    return `<path d="M${f(x0)},${f(y0)} A${f(s.r)},${f(s.r)} 0 ${large} 1 ${f(x1)},${f(y1)}"/>`;
+  }
+
+  /**
+   * toSVG(shapes, w, h, {preview})
+   *  export  : red 0.01 mm hairlines (cut), blue text (engrave), mm units
+   *  preview : same geometry, screen-friendly non-scaling strokes
+   */
+  function toSVG(shapes, w, h, { preview = false, pad = 0 } = {}) {
+    const cut = [], eng = [];
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    for (const s of shapes) {
+      if (s.kind === "line") cut.push(`<polyline points="${s.pts.map((p) => f(p[0]) + "," + f(p[1])).join(" ")}"/>`);
+      else if (s.kind === "poly") cut.push(`<polygon points="${s.pts.map((p) => f(p[0]) + "," + f(p[1])).join(" ")}"/>`);
+      else if (s.kind === "arc") cut.push(arcPath(s));
+      else if (s.kind === "text") eng.push(`<text x="${f(s.x)}" y="${f(s.y)}" font-size="${s.size}" font-family="sans-serif">${esc(s.text)}</text>`);
+    }
+    const vb = `${f(-pad)} ${f(-pad)} ${f(w + 2 * pad)} ${f(h + 2 * pad)}`;
+    const size = preview ? `width="100%" height="100%"` : `width="${f(w)}mm" height="${f(h)}mm"`;
+    const stroke = preview
+      ? `stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke" stroke-linecap="round"`
+      : `stroke="#FF0000" stroke-width="0.01"`;
+    const cutG = preview
+      ? cut.map((c) => c.replace(/\/>$/, ` vector-effect="non-scaling-stroke"/>`)).join("\n")
+      : cut.join("\n");
+    return [
+      `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="${vb}" preserveAspectRatio="xMidYMid meet">`,
+      `<g id="cut" fill="none" ${stroke}>`, cutG, `</g>`,
+      `<g id="engrave" fill="${preview ? "#2f6fdb" : "#0000FF"}" stroke="none">`, ...eng, `</g>`,
+      `</svg>`,
+    ].join("\n");
+  }
+
+  return {
+    PATTERNS, defaults, gradeX,
+    rotatingSquares, rotatingTriangles, livingHinge, spiral, bridgedRings, reentrant,
+    cutLength, toSVG, bounds,
+  };
+});
