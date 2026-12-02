@@ -75,3 +75,21 @@ test("re-entrant walls thicker than the cell are clamped so holes remain", () =>
   const shapes = K.reentrant({ width: 20, height: 20, cell: 1, wall: 2 });
   assert.ok(shapes.filter((s) => s.kind === "poly").length > 1, "no holes generated");
 });
+
+test("slider defaults sit inside their range and on the step grid", () => {
+  for (const [name, def] of Object.entries(K.PATTERNS))
+    for (const [k, p] of Object.entries(def.params)) {
+      assert.ok(p.value >= p.min && p.value <= p.max, `${name}.${k} default out of range`);
+      const q = (p.value - p.min) / p.step;
+      assert.ok(Math.abs(q - Math.round(q)) < 1e-6, `${name}.${k} default off the step grid`);
+    }
+});
+
+test("1 mm cells build at the smallest slider settings", () => {
+  assert.equal(K.PATTERNS.squares.params.cell.min, 1);
+  assert.equal(K.PATTERNS.triangles.params.cell.min, 1);
+  for (const name of ["squares", "triangles", "reentrant"]) {
+    const p = { ...K.defaults(name), width: 20, height: 20, cell: 1 };
+    assert.ok(K.PATTERNS[name].build(p).shapes.length > 20, `${name} at 1 mm`);
+  }
+});

@@ -157,7 +157,7 @@
   }
 
   /* ---------------- registry: drives the UI sliders ---------------- */
-  const size = (d) => ({ min: 10, max: 400, step: 1, value: d, unit: "mm" });
+  const size = (d) => ({ min: 2, max: 400, step: 1, value: d, unit: "mm" });
   const PATTERNS = {
     squares: {
       label: "Rotating squares",
@@ -165,9 +165,9 @@
       params: {
         width: { label: "Width", ...size(80) },
         height: { label: "Height", ...size(80) },
-        cell: { label: "Cell size", min: 2, max: 40, step: 0.5, value: 8, unit: "mm" },
-        hinge: { label: "Hinge (left)", min: 0.1, max: 5, step: 0.05, value: 0.8, unit: "mm" },
-        hingeEnd: { label: "Hinge (right)", min: 0.1, max: 5, step: 0.05, value: 0.8, unit: "mm" },
+        cell: { label: "Cell size", min: 1, max: 40, step: 0.1, value: 8, unit: "mm" },
+        hinge: { label: "Hinge (left)", min: 0.05, max: 5, step: 0.05, value: 0.8, unit: "mm" },
+        hingeEnd: { label: "Hinge (right)", min: 0.05, max: 5, step: 0.05, value: 0.8, unit: "mm" },
       },
       build: (p) => fitted(rotatingSquares({ ...p, hinge: gradeX(p.hinge, p.hingeEnd, p.width) })),
     },
@@ -177,9 +177,9 @@
       params: {
         width: { label: "Width", ...size(80) },
         height: { label: "Height", ...size(80) },
-        cell: { label: "Triangle side", min: 3, max: 50, step: 0.5, value: 10, unit: "mm" },
-        hinge: { label: "Hinge (left)", min: 0.1, max: 5, step: 0.05, value: 0.8, unit: "mm" },
-        hingeEnd: { label: "Hinge (right)", min: 0.1, max: 5, step: 0.05, value: 0.8, unit: "mm" },
+        cell: { label: "Triangle side", min: 1, max: 50, step: 0.1, value: 10, unit: "mm" },
+        hinge: { label: "Hinge (left)", min: 0.05, max: 5, step: 0.05, value: 0.8, unit: "mm" },
+        hingeEnd: { label: "Hinge (right)", min: 0.05, max: 5, step: 0.05, value: 0.8, unit: "mm" },
       },
       build: (p) => fitted(rotatingTriangles({ ...p, hinge: gradeX(p.hinge, p.hingeEnd, p.width) })),
     },
@@ -189,10 +189,10 @@
       params: {
         width: { label: "Width", ...size(80) },
         height: { label: "Height", ...size(60) },
-        slit: { label: "Slit length", min: 3, max: 150, step: 0.5, value: 20, unit: "mm" },
-        bridge: { label: "Bridge (left)", min: 0.3, max: 15, step: 0.1, value: 3, unit: "mm" },
-        bridgeEnd: { label: "Bridge (right)", min: 0.3, max: 15, step: 0.1, value: 3, unit: "mm" },
-        pitch: { label: "Slit spacing", min: 0.5, max: 15, step: 0.1, value: 2, unit: "mm" },
+        slit: { label: "Slit length", min: 1, max: 150, step: 0.1, value: 20, unit: "mm" },
+        bridge: { label: "Bridge (left)", min: 0.1, max: 15, step: 0.05, value: 3, unit: "mm" },
+        bridgeEnd: { label: "Bridge (right)", min: 0.1, max: 15, step: 0.05, value: 3, unit: "mm" },
+        pitch: { label: "Slit spacing", min: 0.2, max: 15, step: 0.05, value: 2, unit: "mm" },
       },
       build: (p) => ({ shapes: livingHinge({ ...p, bridge: gradeX(p.bridge, p.bridgeEnd, p.width) }), w: p.width, h: p.height }),
     },
@@ -200,9 +200,9 @@
       label: "Spiral",
       note: "Archimedean spiral. Hang from the centre and it drops into a cone or helix.",
       params: {
-        radius: { label: "Radius", min: 10, max: 200, step: 1, value: 40, unit: "mm" },
-        pitch: { label: "Turn spacing", min: 0.8, max: 30, step: 0.1, value: 4, unit: "mm" },
-        rStart: { label: "Inner radius", min: 0.5, max: 30, step: 0.5, value: 2, unit: "mm" },
+        radius: { label: "Radius", min: 3, max: 200, step: 0.5, value: 40, unit: "mm" },
+        pitch: { label: "Turn spacing", min: 0.2, max: 30, step: 0.05, value: 4, unit: "mm" },
+        rStart: { label: "Inner radius", min: 0.1, max: 30, step: 0.1, value: 2, unit: "mm" },
       },
       build: (p) => ({ shapes: spiral(p), w: 2 * p.radius, h: 2 * p.radius }),
     },
@@ -210,11 +210,11 @@
       label: "Bridged rings",
       note: "Concentric cuts with alternating bridges. Push the centre and it pops into a dome.",
       params: {
-        radius: { label: "Radius", min: 10, max: 200, step: 1, value: 40, unit: "mm" },
-        ringGap: { label: "Ring spacing", min: 1, max: 30, step: 0.1, value: 4, unit: "mm" },
-        bridge: { label: "Bridge length", min: 0.3, max: 15, step: 0.1, value: 3, unit: "mm" },
+        radius: { label: "Radius", min: 3, max: 200, step: 0.5, value: 40, unit: "mm" },
+        ringGap: { label: "Ring spacing", min: 0.2, max: 30, step: 0.05, value: 4, unit: "mm" },
+        bridge: { label: "Bridge length", min: 0.1, max: 15, step: 0.05, value: 3, unit: "mm" },
         bridges: { label: "Bridges per ring", min: 1, max: 8, step: 1, value: 2, unit: "" },
-        rStart: { label: "Inner radius", min: 1, max: 40, step: 0.5, value: 4, unit: "mm" },
+        rStart: { label: "Inner radius", min: 0.2, max: 40, step: 0.1, value: 4, unit: "mm" },
       },
       build: (p) => ({ shapes: bridgedRings(p), w: 2 * p.radius, h: 2 * p.radius }),
     },
@@ -224,9 +224,9 @@
       params: {
         width: { label: "Width", ...size(80) },
         height: { label: "Height", ...size(80) },
-        cell: { label: "Cell size", min: 3, max: 50, step: 0.5, value: 10, unit: "mm" },
+        cell: { label: "Cell size", min: 1, max: 50, step: 0.1, value: 10, unit: "mm" },
         depth: { label: "Pinch", min: 0, max: 0.45, step: 0.01, value: 0.25, unit: "" },
-        wall: { label: "Wall", min: 0.3, max: 10, step: 0.1, value: 2, unit: "mm" },
+        wall: { label: "Wall", min: 0.1, max: 10, step: 0.05, value: 2, unit: "mm" },
       },
       build: (p) => ({ shapes: reentrant(p), w: p.width, h: p.height }),
     },
