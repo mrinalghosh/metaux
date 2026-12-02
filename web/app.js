@@ -40,6 +40,7 @@
       b.textContent = def.label.toLowerCase();
       b.setAttribute("aria-pressed", String(name === state.pattern));
       b.onclick = () => {
+        if (name === state.pattern) return; // re-clicking the active chip must not reset sliders
         state.pattern = name;
         state.params = K.defaults(name);
         state.labelEdited = false;
