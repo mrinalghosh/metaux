@@ -1,0 +1,11 @@
+{
+  "name": "metamatic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Parametric kirigami / mechanical-metamaterial pattern generator for laser cutting",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000 --directory web"
+  },
+  "license": "MIT"
+}
