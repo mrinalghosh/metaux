@@ -56,7 +56,8 @@
         const p = pos(n), q = pos(m);
         if (!(leftOk && rightOk)) { boundary.push([p, q]); continue; }
         const ux = (q[0] - p[0]) / cell, uy = (q[1] - p[1]) / cell;
-        const h = val(hinge, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+        // a hinge can't be longer than ~half an edge, or the cut vanishes
+        const h = Math.min(val(hinge, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2), cell * 0.45);
         const a = throughAt(n, k) ? 0 : h;
         const b = throughAt(m, k + half) ? 0 : h;
         shapes.push({ kind: "line", pts: [[p[0] + ux * a, p[1] + uy * a], [q[0] - ux * b, q[1] - uy * b]] });

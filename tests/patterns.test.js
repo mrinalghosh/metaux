@@ -50,3 +50,12 @@ test("export SVG uses mm units and red hairline cuts", () => {
   assert.match(svg, /stroke="#FF0000"/);
   assert.match(svg, /stroke-width="0.01"/);
 });
+
+test("hinges longer than half an edge are clamped, never inverted", () => {
+  for (const fn of [K.rotatingSquares, K.rotatingTriangles]) {
+    const shapes = fn({ width: 10, height: 10, cell: 1, hinge: 5 });
+    // interior cuts keep 55% of the edge; outline edges stay full length
+    for (const l of shapes.filter((s) => s.kind === "line").map(len))
+      assert.ok(close(l, 0.55) || close(l, 1), `unexpected cut length ${l}`);
+  }
+});

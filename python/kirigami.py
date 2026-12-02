@@ -103,7 +103,8 @@ def _lattice_cuts(nodes, pos, dirs, through_at, cell, hinge, outline_pts=None):
                 continue
             ux, uy = (q[0] - p[0]) / cell, (q[1] - p[1]) / cell
             mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
-            h = _val(hinge, mx, my)
+            # a hinge can't be longer than ~half an edge, or the cut vanishes
+            h = min(_val(hinge, mx, my), cell * 0.45)
             a = 0.0 if through_at(n, k) else h
             b = 0.0 if through_at(m, k + half) else h
             shapes.append(("line", [(p[0] + ux * a, p[1] + uy * a),
