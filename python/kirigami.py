@@ -16,6 +16,8 @@ Usage examples
   python kirigami.py rings     --radius 40 --ring-gap 4 --bridge 3 -o rings.svg
   python kirigami.py reentrant --width 80 --height 80 --cell 10 -o reentrant.svg
   python kirigami.py testsheet --bed-width 300 --bed-height 200 -o testsheet.svg
+  python kirigami.py squares   --cell 8 --watermark -o squares.svg   # engrave "SQ c8 h0.8"
+  python kirigami.py spiral    --watermark "batch 7" -o spiral.svg
 
 The core idea (squares and triangles)
 -------------------------------------
@@ -39,6 +41,7 @@ spatially varying patterns. Example in Python:
     k.write_svg("graded.svg", 100, 100, cuts)
 """
 import argparse
+import decimal
 import functools
 import json
 import math
@@ -299,6 +302,37 @@ def watermark(text, x=0.0, y=0.0, size=WATERMARK_SIZE, pad=WATERMARK_PAD):
     return [frame] + glyphs, w, h
 
 
+_PREFIX = {"squares": "SQ", "triangles": "TR", "hinge": "LH", "spiral": "SP",
+           "rings": "RG", "reentrant": "RE"}
+
+
+def _id_num(v):
+    """v to 2 decimals without trailing zeros, rounding like JS toFixed(2)."""
+    d = decimal.Decimal(v).quantize(decimal.Decimal("0.01"), rounding=decimal.ROUND_HALF_UP)
+    return format(d.normalize(), "f")
+
+
+def design_id(pattern, p):
+    """Short ID for a design, e.g. "TR c12 h0.5-2" (mirrors designId in
+    patterns.js). `p` holds the parameters by their CLI names; a missing
+    hinge_end / bridge_end means the design isn't graded."""
+    n, pre = _id_num, _PREFIX[pattern]
+    if pattern in ("squares", "triangles"):
+        h0, h1 = p["hinge"], p.get("hinge_end", p["hinge"])
+        return f"{pre} c{n(p['cell'])} h{n(h0) if h0 == h1 else f'{n(h0)}-{n(h1)}'}"
+    if pattern == "hinge":
+        b0, b1 = p["bridge"], p.get("bridge_end", p["bridge"])
+        return (f"{pre} s{n(p['slit'])} b{n(b0) if b0 == b1 else f'{n(b0)}-{n(b1)}'}"
+                f" p{n(p['pitch'])}")
+    if pattern == "spiral":
+        return f"{pre} p{n(p['pitch'])}"
+    if pattern == "rings":
+        return f"{pre} g{n(p['ring_gap'])} b{n(p['bridge'])}x{n(p['bridges'])}"
+    if pattern == "reentrant":
+        return f"{pre} c{n(p['cell'])} d{n(p['depth'])} w{n(p['wall'])}"
+    return pre
+
+
 def add_watermark(shapes, width, height, text, size=WATERMARK_SIZE,
                   pad=WATERMARK_PAD, gap=WATERMARK_GAP):
     """Put a watermark above a design; the design moves down to make room.
@@ -320,6 +354,11 @@ def _arc_path(cx, cy, r, a0, a1):
             f'{x1:.3f},{y1:.3f}"/>')
 
 
+def _mm(v):
+    """A length for the SVG header: 0.001 mm, no trailing zeros."""
+    return f"{v:.3f}".rstrip("0").rstrip(".")
+
+
 def write_svg(path, width, height, shapes, stroke_mm=0.01):
     cut, eng, marks = [], [], []
     for kind, data in shapes:
@@ -339,8 +378,8 @@ def write_svg(path, width, height, shapes, stroke_mm=0.01):
             eng.append(f'<text x="{x:.2f}" y="{y:.2f}" font-size="{s}" '
                        f'font-family="sans-serif">{t}</text>')
     svg = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}mm" height="{height}mm" '
-        f'viewBox="0 0 {width} {height}">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{_mm(width)}mm" height="{_mm(height)}mm" '
+        f'viewBox="0 0 {_mm(width)} {_mm(height)}">',
         f'<g id="cut" fill="none" stroke="#FF0000" stroke-width="{stroke_mm}">',
         *cut, '</g>',
         '<g id="engrave" fill="#0000FF" stroke="none">',
@@ -358,9 +397,13 @@ def write_svg(path, width, height, shapes, stroke_mm=0.01):
 # ----------------------------------------------------------------------------
 
 def test_sheet(bed_w=300, bed_h=200, tile=40.0, margin=6.0, label=3.0,
-               hinges=(0.5, 0.8, 1.2, 1.6)):
+               hinges=(0.5, 0.8, 1.2, 1.6), watermarks=False):
     """Rows = patterns, columns = hinge/bridge sizes. Each tile engraved
-    with an ID like SQ-0.8 so the physical sample matches your notes."""
+    with an ID like SQ-0.8 so the physical sample matches your notes; with
+    `watermarks` the ID is a small vector watermark instead of text."""
+    tag = {"size": 2.0, "pad": 0.5}  # smaller than the default, to suit 40 mm tiles
+    if watermarks:
+        label = watermark("0", **tag)[2] + 0.8  # frame height (same for any ID) + gap
     rows = [
         ("SQ", lambda h: rotating_squares(tile, tile, cell=tile / 5, hinge=h)),
         ("TR", lambda h: rotating_triangles(tile, tile, cell=tile / 4, hinge=h)),
@@ -388,7 +431,10 @@ def test_sheet(bed_w=300, bed_h=200, tile=40.0, margin=6.0, label=3.0,
         name, gen = rows[ri]
         h = hinges[ci]
         shapes += _translate(gen(h), x0, y0)
-        shapes.append(("text", (x0, y0 - 0.8, 2.5, f"{name}-{h}")))
+        if watermarks:
+            shapes += watermark(f"{name}-{h}", x=x0, y=y0 - label, **tag)[0]
+        else:
+            shapes.append(("text", (x0, y0 - 0.8, 2.5, f"{name}-{h}")))
         placed += 1
     return shapes, placed, len(slots)
 
@@ -418,7 +464,13 @@ def main():
     ap.add_argument("--bed-height", type=float, default=200)
     ap.add_argument("--hinges", type=str, default="0.5,0.8,1.2,1.6",
                     help="test sheet: comma-separated hinge sizes")
+    ap.add_argument("--watermark", nargs="?", const="", metavar="TEXT",
+                    help="engrave an ID above the design as vector outlines in a "
+                         "rectangle: TEXT, or the design's ID (e.g. SQ c8 h0.8) if "
+                         "omitted. testsheet: each tile gets its own ID")
     a = ap.parse_args()
+    if a.pattern == "testsheet" and a.watermark:
+        ap.error("testsheet watermarks each tile with its own ID; use --watermark without TEXT")
 
     if a.pattern == "squares":
         s, w, h = rotating_squares(a.width, a.height, a.cell, a.hinge), a.width, a.height
@@ -435,14 +487,19 @@ def main():
         s, w, h = reentrant(a.width, a.height, a.cell, a.depth), a.width, a.height
     else:
         hs = tuple(float(v) for v in a.hinges.split(","))
-        s, placed, total = test_sheet(a.bed_width, a.bed_height, hinges=hs)
+        s, placed, total = test_sheet(a.bed_width, a.bed_height, hinges=hs,
+                                      watermarks=a.watermark is not None)
         w, h = a.bed_width, a.bed_height
         if placed < total:
             print(f"warning: only {placed}/{total} tiles fit on the bed")
-    if not any(kind != "text" for kind, _ in s):
+    if not any(kind not in ("text", "engrave") for kind, _ in s):
         ap.exit(1, "error: nothing to cut (is the cell larger than the sheet?)\n")
+    if a.watermark is not None and a.pattern != "testsheet":
+        # the CLI has no --wall, so a re-entrant design has reentrant()'s default
+        text = a.watermark or design_id(a.pattern, {**vars(a), "wall": 2.0})
+        s, w, h = add_watermark(s, w, h, text)
     write_svg(a.out, w, h, s)
-    print(f"wrote {a.out} ({w} x {h} mm)")
+    print(f"wrote {a.out} ({_mm(w)} x {_mm(h)} mm)")
 
 
 if __name__ == "__main__":

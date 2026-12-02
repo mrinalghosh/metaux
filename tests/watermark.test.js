@@ -134,3 +134,45 @@ test("kirigami.py stacks and exports the watermark like patterns.js", { skip: !h
   assert.match(svg, /<g fill="none" stroke="#0000FF" stroke-width="0.01">/);
   assert.equal((svg.split('<g id="engrave"')[1].match(/<polygon /g) || []).length, K.watermark("RE c10").shapes.length);
 });
+
+test("kirigami.py design_id matches designId", { skip: !hasPython && "python3 not found" }, () => {
+  const snake = { hingeEnd: "hinge_end", bridgeEnd: "bridge_end", ringGap: "ring_gap", rStart: "r_start" };
+  const cases = [
+    ...Object.keys(K.PATTERNS).map((name) => [name, {}]),
+    ["squares", { cell: 7.456, hinge: 0.125, hingeEnd: 1.005 }], // toFixed ties and near-ties
+    ["triangles", { cell: 12, hinge: 0.5, hingeEnd: 2 }],
+    ["hinge", { bridgeEnd: 4.5, pitch: 0.2 }],
+    ["rings", { ringGap: 30, bridge: 0.1, bridges: 8 }],
+    ["reentrant", { depth: 0.45, wall: 0.1 }],
+  ].map(([name, over]) => [name, { ...K.defaults(name), ...over }]);
+  const py = cases.map(([name, p]) => [name, Object.fromEntries(Object.entries(p).map(([k, v]) => [snake[k] || k, v]))]);
+  const ids = JSON.parse(python(
+    "import json, sys, kirigami as k\n" +
+    "print(json.dumps([k.design_id(n, p) for n, p in json.loads(sys.argv[1])]))", JSON.stringify(py)));
+  assert.deepEqual(ids, cases.map(([name, p]) => K.designId(name, p)));
+});
+
+test("kirigami.py --watermark engraves the design ID or the given text", { skip: !hasPython && "python3 not found" }, (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "metaux-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const cli = (...args) => spawnSync("python3", ["-B", "kirigami.py", ...args], { cwd: PY_DIR, encoding: "utf8" });
+  const engraved = (file) => {
+    const svg = fs.readFileSync(path.join(dir, file), "utf8");
+    assert.ok(!svg.includes("<text"), `${file} has a <text> label`);
+    return { svg, n: (svg.split('<g id="engrave"')[1].match(/<polygon /g) || []).length };
+  };
+
+  assert.equal(cli("squares", "--cell", "8", "--watermark", "-o", path.join(dir, "a.svg")).status, 0);
+  const a = engraved("a.svg");
+  assert.equal(a.n, K.watermark("SQ c8 h0.8").shapes.length);
+  const h = 80 + K.addWatermark({ shapes: [], w: 80, h: 80 }, "SQ c8 h0.8").oy;
+  assert.match(a.svg, new RegExp(`height="${+h.toFixed(3)}mm"`));
+
+  assert.equal(cli("spiral", "--watermark", "batch 7", "-o", path.join(dir, "b.svg")).status, 0);
+  assert.equal(engraved("b.svg").n, K.watermark("batch 7").shapes.length);
+
+  assert.equal(cli("testsheet", "--hinges", "0.8", "--watermark", "-o", path.join(dir, "t.svg")).status, 0);
+  const ids = ["SQ", "TR", "LH", "RG", "SP", "RE"].map((p) => `${p}-0.8`);
+  assert.equal(engraved("t.svg").n, ids.reduce((n, id) => n + K.watermark(id).shapes.length, 0));
+  assert.equal(cli("testsheet", "--watermark", "x", "-o", path.join(dir, "x.svg")).status, 2);
+});
