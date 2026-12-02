@@ -1,0 +1,72 @@
+# metamatic
+
+Parametric cut patterns for laser-cut kirigami and mechanical metamaterials.
+Move the sliders, watch the pattern update, and download a cut-ready SVG.
+
+## Patterns
+
+| Pattern | What it does |
+|---|---|
+| Rotating squares | Alternating slits; opens in both directions (auxetic), up to ~1.41× |
+| Rotating triangles | Triangular lattice; opens into hexagons, up to ~2×. Best for covering domes |
+| Living hinge | Staggered parallel slits; bends around one axis |
+| Spiral | Archimedean spiral; hangs into a cone or helix |
+| Bridged rings | Concentric cuts with alternating bridges; pops into a dome |
+| Re-entrant holes | Bow-tie perforation; widens when stretched |
+
+The lattice patterns follow one rule: **cut every interior edge, leaving a
+hinge at exactly one end, so that each hinge joins exactly two pieces.**
+A junction that joins three or more pieces locks the sheet.
+
+## Using the UI
+
+Open `web/index.html` in a browser. Nothing to install, no build step.
+
+- **Sliders / number boxes** set every parameter in millimetres.
+- **Hinge (left) / Hinge (right)** grade the hinge size across the sheet;
+  set them equal for a uniform pattern.
+- **Engrave ID label** adds a blue text label (e.g. `TR c12 h0.5-2`) above the
+  pattern so each physical sample matches its notes.
+- **Cut length / est. time** help you plan bed time at your cutter's speed.
+- **Copy link** stores the exact design in the URL, handy for a lab log.
+- **Download SVG** exports in real millimetres: red `#FF0000` 0.01 mm
+  hairlines = cut, blue `#0000FF` = engrave.
+
+Or serve it locally: `npm start` → http://localhost:8000
+
+## Command line (Python)
+
+`python/kirigami.py` generates the same patterns without a browser, plus a
+test sheet that sweeps hinge sizes:
+
+```sh
+python3 python/kirigami.py triangles --cell 10 --hinge 0.8 -o tri.svg
+python3 python/kirigami.py testsheet --bed-width 300 --bed-height 200 \
+    --hinges 0.5,0.8,1.2,1.6 -o testsheet.svg
+```
+
+## Layout
+
+```
+web/patterns.js   pattern library (browser + Node), the single source of geometry
+web/app.js        slider UI
+web/index.html    page
+web/style.css     styles (light + dark)
+python/kirigami.py  CLI generator and test sheets
+tests/            Node tests: `npm test`
+```
+
+## Adding a pattern
+
+1. Write a generator in `web/patterns.js` that returns shapes in mm.
+2. Register it in `PATTERNS` with its slider ranges; the UI picks it up.
+3. Add a test in `tests/patterns.test.js`.
+
+## References
+
+- Konaković et al., *Beyond developable: computational design and fabrication
+  with auxetic materials*, SIGGRAPH 2016.
+- Konaković-Luković, Panetta, Crane & Pauly, *Rapid deployment of curved
+  surfaces via programmable auxetics*, SIGGRAPH 2018.
+- Choi, Dudte & Mahadevan, *Programming shape using kirigami tessellations*,
+  Nature Materials 2019.
