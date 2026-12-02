@@ -68,7 +68,8 @@
   }
 
   function rotatingSquares({ width = 80, height = 80, cell = 8, hinge = 0.8 } = {}) {
-    const nx = Math.floor(width / cell), ny = Math.floor(height / cell);
+    const EPS = 1e-9; // 3.3 / 1.1 is 2.9999… in floating point
+    const nx = Math.floor(width / cell + EPS), ny = Math.floor(height / cell + EPS);
     const nodes = new Set();
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) nodes.add(key([i, j]));
     const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -80,7 +81,7 @@
 
   function rotatingTriangles({ width = 80, height = 80, cell = 10, hinge = 0.8 } = {}) {
     const s = Math.sqrt(3) / 2;
-    const ny = Math.floor(height / (cell * s));
+    const ny = Math.floor(height / (cell * s) + 1e-9);
     const nodes = new Set();
     for (let j = 0; j <= ny; j++) {
       const i0 = Math.ceil(-j / 2), i1 = Math.floor(width / cell - j / 2 + 1e-9);

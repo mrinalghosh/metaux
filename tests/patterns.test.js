@@ -118,3 +118,8 @@ test("large spirals stay within 0.02 mm of the true curve", () => {
   }
   assert.ok(worst < 0.03, `worst deviation ${worst.toFixed(4)} mm`);
 });
+
+test("lattice counts tolerate floating-point division (3.3 / 1.1 = 3 cells)", () => {
+  const sq = K.bounds(K.rotatingSquares({ width: 3.3, height: 3.3, cell: 1.1, hinge: 0.1 }));
+  assert.ok(close(sq.w, 3.3) && close(sq.h, 3.3), `squares came out ${sq.w} × ${sq.h}`);
+});

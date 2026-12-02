@@ -116,7 +116,8 @@ def _lattice_cuts(nodes, pos, dirs, through_at, cell, hinge, outline_pts=None):
 
 def rotating_squares(width, height, cell=8.0, hinge=0.8):
     """Classic rotating-squares auxetic: alternating perpendicular slits."""
-    nx, ny = int(width // cell), int(height // cell)
+    eps = 1e-9  # 3.3 / 1.1 is 2.9999... in floating point
+    nx, ny = int(width / cell + eps), int(height / cell + eps)
     nodes = {(i, j) for i in range(nx + 1) for j in range(ny + 1)}
     dirs = [(1, 0), (0, 1), (-1, 0), (0, -1)]
 
@@ -134,12 +135,12 @@ def rotating_squares(width, height, cell=8.0, hinge=0.8):
 def rotating_triangles(width, height, cell=10.0, hinge=0.8):
     """Rotating-triangles auxetic on a triangular lattice (opens to hexagons)."""
     s = math.sqrt(3) / 2
-    ny = int(height // (cell * s))
+    ny = int(height / (cell * s) + 1e-9)
     nodes = set()
     for j in range(ny + 1):
         # choose i so that x = (i + j/2) * cell lies in [0, width]
         i0 = math.ceil(-j / 2)
-        i1 = math.floor(width / cell - j / 2)
+        i1 = math.floor(width / cell - j / 2 + 1e-9)
         for i in range(i0, i1 + 1):
             nodes.add((i, j))
     dirs = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)]  # CCW, 60deg apart
