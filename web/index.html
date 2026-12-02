@@ -45,7 +45,11 @@
           </div>
           <div class="drow">
             <label class="dk check"><input type="checkbox" id="label-on" checked /> label</label>
-            <input type="text" id="label-text" class="ltext" spellcheck="false" aria-label="Engraved label text" />
+            <input type="text" id="label-text" class="ltext" maxlength="64" spellcheck="false" aria-label="Engraved label text" />
+          </div>
+          <div class="drow">
+            <label class="dk check"><input type="checkbox" id="watermark" /> watermark</label>
+            <span class="dv hint">label as vector paths in a box</span>
           </div>
           <div class="dact">
             <button id="download" class="btn">download svg</button>
@@ -59,6 +63,7 @@
     </div>
   </div>
 
+  <script src="fonts/jetbrains-mono.js"></script>
   <script src="patterns.js"></script>
   <script src="app.js"></script>
 </body>
