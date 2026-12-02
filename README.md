@@ -25,6 +25,11 @@ Open `web/index.html` in a browser. Nothing to install, no build step.
 - **Sliders / number boxes** set every parameter in millimetres.
 - **Hinge (left) / Hinge (right)** grade the hinge size across the sheet;
   set them equal for a uniform pattern.
+- **Lock w:h** (under Width) keeps width and height in their current ratio
+  while you drag either one.
+- Cells go down to **1 mm**. Very fine patterns on large sheets can reach
+  hundreds of thousands of cuts; the preview then redraws when you release
+  the slider. Remember your laser's kerf (~0.1–0.2 mm) when picking hinges.
 - **Engrave ID label** adds a blue text label (e.g. `TR c12 h0.5-2`) above the
   pattern so each physical sample matches its notes.
 - **Cut length / est. time** help you plan bed time at your cutter's speed.
@@ -54,7 +59,13 @@ web/index.html    page
 web/style.css     styles (light + dark)
 python/kirigami.py  CLI generator and test sheets
 tests/            Node tests: `npm test`
+CLAUDE.md         commit conventions and project notes
 ```
+
+## Contributing
+
+Commits in this repo are atomic: one logical change per commit, with tests
+passing at every commit. See [CLAUDE.md](CLAUDE.md) for the conventions.
 
 ## Adding a pattern
 
