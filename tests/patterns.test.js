@@ -1,0 +1,52 @@
+// Run with: npm test   (or: node --test)
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const K = require("../web/patterns.js");
+
+const close = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
+const len = (s) => Math.hypot(s.pts[1][0] - s.pts[0][0], s.pts[1][1] - s.pts[0][1]);
+
+test("every registered pattern builds finite, in-bounds geometry", () => {
+  for (const name of Object.keys(K.PATTERNS)) {
+    const { shapes, w, h } = K.PATTERNS[name].build(K.defaults(name));
+    assert.ok(shapes.length > 1, `${name} produced no shapes`);
+    for (const s of shapes) {
+      const pts = s.pts || [[s.cx - s.r, s.cy - s.r], [s.cx + s.r, s.cy + s.r]];
+      for (const [x, y] of pts) {
+        assert.ok(Number.isFinite(x) && Number.isFinite(y), `${name}: non-finite point`);
+        assert.ok(x >= -1e-6 && x <= w + 1e-6 && y >= -1e-6 && y <= h + 1e-6, `${name}: point out of bounds`);
+      }
+    }
+  }
+});
+
+for (const [name, fn, cell] of [["squares", K.rotatingSquares, 8], ["triangles", K.rotatingTriangles, 10]]) {
+  test(`${name}: every interior edge keeps exactly one hinge`, () => {
+    const hinge = 0.8;
+    const shapes = fn({ width: 80, height: 80, cell, hinge });
+    const lengths = shapes.filter((s) => s.kind === "line").map(len);
+    // interior cuts are (cell - hinge); outline edges are full cells
+    const interior = lengths.filter((l) => !close(l, cell));
+    assert.ok(interior.length > 10);
+    for (const l of interior) assert.ok(close(l, cell - hinge), `${name}: cut of length ${l}`);
+  });
+}
+
+test("graded hinge varies across the sheet", () => {
+  const shapes = K.rotatingSquares({ width: 80, height: 80, cell: 8, hinge: K.gradeX(0.5, 2, 80) });
+  const ls = shapes.filter((s) => s.kind === "line").map(len).filter((l) => !close(l, 8));
+  assert.ok(Math.max(...ls) - Math.min(...ls) > 1, "expected a range of cut lengths");
+});
+
+test("cutLength of a plain rectangle is its perimeter", () => {
+  const rect = { kind: "poly", pts: [[0, 0], [10, 0], [10, 5], [0, 5]] };
+  assert.ok(close(K.cutLength([rect]), 30));
+});
+
+test("export SVG uses mm units and red hairline cuts", () => {
+  const { shapes, w, h } = K.PATTERNS.spiral.build(K.defaults("spiral"));
+  const svg = K.toSVG(shapes, w, h);
+  assert.match(svg, /width="80mm"/);
+  assert.match(svg, /stroke="#FF0000"/);
+  assert.match(svg, /stroke-width="0.01"/);
+});
