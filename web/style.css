@@ -76,6 +76,13 @@ button, input { font-family: inherit; color: var(--ink); }
 .params { padding: 4px 14px 10px; }
 .param { padding: 9px 0 7px; border-bottom: 1px dashed var(--line); }
 .param:last-child { border-bottom: none; }
+.lock {
+  display: block; width: 100%; margin: 0; padding: 5px 0; text-align: left;
+  font-size: 9.5px; letter-spacing: 0.07em; text-transform: uppercase;
+  background: transparent; border: none; border-bottom: 1px dashed var(--line); opacity: 0.42; cursor: pointer;
+}
+.lock:hover { opacity: 0.8; }
+.lock[aria-pressed="true"] { opacity: 1; color: var(--accent); }
 .param .row { display: flex; justify-content: space-between; align-items: center; }
 .param .row label { opacity: 0.42; letter-spacing: 0.07em; text-transform: uppercase; font-size: 9.5px; }
 .param .num { display: flex; align-items: center; gap: 4px; font-size: 11px; opacity: 0.9; }

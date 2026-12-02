@@ -159,7 +159,7 @@
   }
 
   /* ---------------- registry: drives the UI sliders ---------------- */
-  const size = (d) => ({ min: 2, max: 400, step: 1, value: d, unit: "mm" });
+  const size = (d) => ({ min: 2, max: 400, step: 0.1, value: d, unit: "mm" });
   const PATTERNS = {
     squares: {
       label: "Rotating squares",

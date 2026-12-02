@@ -8,6 +8,7 @@
   const ROUND = new Set(["spiral", "rings"]);
 
   const state = { pattern: "squares", params: K.defaults("squares"), labelOn: true, labelText: "", labelEdited: false };
+  const lock = { on: false, ratio: 1, wanted: false }; // ratio = height / width, fixed when the lock engages
 
   /* ---------- URL hash <-> state, so a design can be shared or logged ---------- */
   function readHash() {
@@ -23,11 +24,13 @@
     }
     if (h.get("label")) { state.labelText = h.get("label"); state.labelEdited = true; } // empty = auto
     if (h.get("lbl") === "0") state.labelOn = false;
+    lock.wanted = h.get("lock") === "1";
   }
   function writeHash() {
     const h = new URLSearchParams({ p: state.pattern, ...state.params });
     if (state.labelEdited) h.set("label", state.labelText);
     if (!state.labelOn) h.set("lbl", "0");
+    if (lock.on) h.set("lock", "1");
     history.replaceState(null, "", "#" + h.toString());
   }
 
@@ -44,6 +47,7 @@
         state.pattern = name;
         state.params = K.defaults(name);
         state.labelEdited = false;
+        engageLock(lock.wanted);
         renderPatternButtons();
         renderParams();
         update();
@@ -54,10 +58,38 @@
   }
 
   const decimals = (step) => (String(step).split(".")[1] || "").length;
+  const hasSheet = () => "width" in state.params && "height" in state.params;
+
+  /* ---------- width : height lock ---------- */
+  // `wanted` survives patterns without width/height (spiral, rings); `on` is the live state
+  function engageLock(on) {
+    lock.wanted = on;
+    lock.on = on && hasSheet();
+    if (lock.on) lock.ratio = state.params.height / state.params.width;
+  }
+  /** Given a new value for one side, return [width, height] that keep the ratio and both limits. */
+  function lockedPair(changed, v) {
+    const P = K.PATTERNS[state.pattern].params, r = lock.ratio;
+    // the width range for which both sides stay inside their own limits
+    const wMin = Math.max(P.width.min, P.height.min / r), wMax = Math.min(P.width.max, P.height.max / r);
+    let w = changed === "width" ? v : v / r;
+    w = Math.min(wMax, Math.max(wMin, w));
+    const snap = (x) => Math.round(x * 10) / 10; // keep to the 0.1 mm grid
+    return [snap(w), snap(w * r)];
+  }
+
+  const controls = {}; // key -> { range, num, d }
+  function show(k) {
+    const c = controls[k];
+    if (!c) return;
+    c.range.value = state.params[k];
+    c.num.value = Number(state.params[k]).toFixed(decimals(c.d.step));
+  }
 
   function renderParams() {
     const box = $("params");
     box.innerHTML = "";
+    for (const k of Object.keys(controls)) delete controls[k];
     for (const [k, d] of Object.entries(K.PATTERNS[state.pattern].params)) {
       const wrap = document.createElement("div");
       wrap.className = "param";
@@ -68,25 +100,45 @@
         `<input type="range" id="${id}" min="${d.min}" max="${d.max}" step="${d.step}">`;
       const range = wrap.querySelector('input[type="range"]');
       const num = wrap.querySelector('input[type="number"]');
-      const set = (v, from, live = false) => {
+      controls[k] = { range, num, d };
+      const set = (v, live = false) => {
         v = Math.min(d.max, Math.max(d.min, v));
-        state.params[k] = v;
-        if (from !== range) range.value = v;
-        if (from !== num) num.value = v.toFixed(decimals(d.step));
-        // heavy patterns: while dragging, only update the number; render on release
+        if (lock.on && (k === "width" || k === "height")) {
+          [state.params.width, state.params.height] = lockedPair(k, v);
+          show("width");
+          show("height");
+        } else {
+          state.params[k] = v;
+          show(k);
+        }
+        // heavy patterns: while dragging, only update the numbers; render on release
         if (live && lastCost > HEAVY_MS) { $("dims").textContent = "release to render…"; return; }
         update();
       };
-      range.value = state.params[k];
-      num.value = Number(state.params[k]).toFixed(decimals(d.step));
-      range.addEventListener("input", () => set(parseFloat(range.value), range, true));
-      range.addEventListener("change", () => set(parseFloat(range.value), range));
+      show(k);
+      range.addEventListener("input", () => set(parseFloat(range.value), true));
+      range.addEventListener("change", () => set(parseFloat(range.value)));
       num.addEventListener("change", () => {
         const v = parseFloat(num.value);
-        if (Number.isFinite(v)) set(v, num); else num.value = state.params[k];
+        if (Number.isFinite(v)) set(v); else show(k);
       });
       box.appendChild(wrap);
+
+      if (k === "width" && hasSheet()) box.appendChild(lockButton());
     }
+  }
+
+  function lockButton() {
+    const b = document.createElement("button");
+    b.className = "lock";
+    const paint = () => {
+      b.setAttribute("aria-pressed", String(lock.on));
+      b.textContent = lock.on ? `w:h locked · 1:${+lock.ratio.toFixed(3)}` : "lock w:h";
+      b.title = lock.on ? "Unlock width and height" : "Keep width and height in their current ratio";
+    };
+    b.onclick = () => { engageLock(!lock.on); paint(); writeHash(); };
+    paint();
+    return b;
   }
 
   /* ---------- build + preview ---------- */
@@ -191,6 +243,7 @@
   $("reset").onclick = () => {
     state.params = K.defaults(state.pattern);
     state.labelEdited = false;
+    engageLock(lock.wanted);
     renderParams();
     update();
   };
@@ -203,6 +256,7 @@
   $("speed").oninput = () => draw();
 
   readHash();
+  engageLock(!!lock.wanted);
   $("label-on").checked = state.labelOn;
   renderPatternButtons();
   renderParams();
