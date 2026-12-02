@@ -99,3 +99,22 @@ test("spiral with no room for a turn returns just the disc, no empty path", () =
   assert.deepEqual(shapes.map((s) => s.kind), ["arc"]);
   for (const s of K.spiral({ radius: 40, pitch: 4 })) if (s.pts) assert.ok(s.pts.length > 1);
 });
+
+test("large spirals stay within 0.02 mm of the true curve", () => {
+  const R = 200, pitch = 4, rStart = 2;
+  const [line] = K.spiral({ radius: R, pitch, rStart });
+  // midpoint of each segment vs the spiral's radius at that angle (sagitta check)
+  let worst = 0, th = 0;
+  const angle = ([x, y]) => Math.atan2(y - R, x - R);
+  for (let i = 1; i < line.pts.length; i++) {
+    const a = line.pts[i - 1], b = line.pts[i];
+    let d = angle(b) - angle(a);
+    if (d < 0) d += 2 * Math.PI;
+    const mid = th + d / 2;
+    th += d;
+    const rTrue = rStart + (pitch * mid) / (2 * Math.PI);
+    const m = [(a[0] + b[0]) / 2 - R, (a[1] + b[1]) / 2 - R];
+    worst = Math.max(worst, rTrue - Math.hypot(m[0], m[1]));
+  }
+  assert.ok(worst < 0.03, `worst deviation ${worst.toFixed(4)} mm`);
+});

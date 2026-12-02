@@ -110,12 +110,14 @@
     return shapes;
   }
 
-  function spiral({ radius = 40, pitch = 4, rStart = 2, stepDeg = 3 } = {}) {
-    const pts = [], rEnd = radius - pitch, step = (stepDeg * Math.PI) / 180;
-    for (let th = 0; ; th += step) {
+  function spiral({ radius = 40, pitch = 4, rStart = 2, stepDeg = 3, tol = 0.02 } = {}) {
+    // step so each straight segment strays at most `tol` mm from the true curve
+    const pts = [], rEnd = radius - pitch, maxStep = (stepDeg * Math.PI) / 180;
+    for (let th = 0; ; ) {
       const r = rStart + (pitch * th) / (2 * Math.PI);
       if (r > rEnd) break;
       pts.push([radius + r * Math.cos(th), radius + r * Math.sin(th)]);
+      th += r > tol ? Math.min(maxStep, 2 * Math.acos(1 - tol / r)) : maxStep;
     }
     const outline = { kind: "arc", cx: radius, cy: radius, r: radius, a0: 0, a1: 2 * Math.PI };
     // inner radius past the last turn: no spiral fits, just the disc

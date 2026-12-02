@@ -173,18 +173,20 @@ def living_hinge(width, height, slit=20.0, bridge=3.0, pitch=2.0):
     return shapes
 
 
-def spiral(radius=40.0, pitch=4.0, r_start=2.0, step_deg=3.0):
+def spiral(radius=40.0, pitch=4.0, r_start=2.0, step_deg=3.0, tol=0.02):
     """Archimedean spiral cut, r = r_start + pitch * theta / 2pi.
-    Hang it from the centre and it drops into a cone/helix."""
+    Hang it from the centre and it drops into a cone/helix.
+    Sampled so each straight segment strays at most `tol` mm from the curve."""
     pts = []
     th = 0.0
     r_end = radius - pitch
+    max_step = math.radians(step_deg)
     while True:
         r = r_start + pitch * th / (2 * math.pi)
         if r > r_end:
             break
         pts.append((radius + r * math.cos(th), radius + r * math.sin(th)))
-        th += math.radians(step_deg)
+        th += min(max_step, 2 * math.acos(1 - tol / r)) if r > tol else max_step
     outline = ("arc", (radius, radius, radius, 0, 2 * math.pi))
     # inner radius past the last turn: no spiral fits, just the disc
     return [("line", pts), outline] if len(pts) > 1 else [outline]
